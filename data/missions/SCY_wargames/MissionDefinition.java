@@ -53,9 +53,7 @@ public class MissionDefinition implements MissionDefinitionPlugin {
 		api.addToFleet(FleetSide.PLAYER, "SCY_khalkotauroi_Close_Support", FleetMemberType.SHIP, "SNS Lasagnes", false);
 
 		api.addToFleet(FleetSide.PLAYER, "SCY_keto_Bomber", FleetMemberType.SHIP, "SNS Croustade", false);
-		api.addToFleet(FleetSide.PLAYER, "SCY_keto_Fighter", FleetMemberType.SHIP, "SNS Croustade", false);
-		api.addToFleet(FleetSide.PLAYER, "SCY_orthrus_Test", FleetMemberType.SHIP, "SNS Croustade", false);
-		api.addToFleet(FleetSide.PLAYER, "SCY_orthrus_Test", FleetMemberType.SHIP, "SNS Croustade", false);
+		api.addToFleet(FleetSide.PLAYER, "SCY_orthrus_Elite", FleetMemberType.SHIP, "SNS Leno", false);
 		api.addToFleet(FleetSide.PLAYER, "SCY_nemeanlion_Elite", FleetMemberType.SHIP, "SNS Crêpe", true);
 		
 		// Set up the enemy fleet

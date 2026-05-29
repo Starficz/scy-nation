@@ -1,0 +1,76 @@
+{
+    "displayName": "Brawler",
+    "fluxCapacitors": 35,
+    "fluxVents": 35,
+    "goalVariant": true,
+    "hullId": "SCY_orthrus",
+    "hullMods": [
+        "targetingunit",
+    ],
+    "permaMods": [],
+    "sMods": [],
+    "suppressedMods": [],
+    "variantId": "SCY_orthrus_Brawler",
+    "weaponGroups": [
+        {
+            "autofire": false,
+            "mode": "LINKED",
+            "weapons": {
+                "MISSILE": "SCY_mrm3",
+            }
+        },
+        {
+            "autofire": false,
+            "mode": "LINKED",
+            "weapons": {
+                "BOT_LARGE": "SCY_swarmer",
+            }
+        },
+        {
+            "autofire": false,
+            "mode": "ALTERNATING",
+            "weapons": {
+                "WS 006": "swarmer",
+                "TOP_TOP_SMALL": "swarmer",
+            }
+        },
+        {
+            "autofire": true,
+            "mode": "LINKED",
+            "weapons": {
+                "TOP_LARGE": "SCY_uheb",
+            }
+        },
+        {
+            "autofire": true,
+            "mode": "LINKED",
+            "weapons": {
+                "TOP_MID": "SCY_kacc2",
+                "WS 003": "SCY_kacc2",
+            }
+        },
+        {
+            "autofire": true,
+            "mode": "LINKED",
+            "weapons": {
+                "TOP_BOT_SMALL": "SCY_intercept",
+                "WS 004": "SCY_intercept",
+                "WS 007": "SCY_lvds",
+            }
+        },
+        {
+            "autofire": true,
+            "mode": "LINKED",
+            "weapons": {
+                "WS 002": "vulcan",
+                "WS 001": "vulcan",
+            }
+        },
+    ],
+    "wings": [
+        "SCY_stygere_wing",
+    ],
+    "modules": [
+        {"ARMOR": "SCY_orthrusAR_Brawler"},
+    ],
+}

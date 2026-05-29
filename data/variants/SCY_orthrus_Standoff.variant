@@ -1,0 +1,76 @@
+{
+    "displayName": "Standoff",
+    "fluxCapacitors": 31,
+    "fluxVents": 31,
+    "goalVariant": true,
+    "hullId": "SCY_orthrus",
+    "hullMods": [
+        "targetingunit",
+    ],
+    "permaMods": [],
+    "sMods": [],
+    "suppressedMods": [],
+    "variantId": "SCY_orthrus_Standoff",
+    "weaponGroups": [
+        {
+            "autofire": false,
+            "mode": "LINKED",
+            "weapons": {
+                "MISSILE": "SCY_mrm3",
+            }
+        },
+        {
+            "autofire": false,
+            "mode": "ALTERNATING",
+            "weapons": {
+                "WS 006": "SCY_arcSmall",
+                "TOP_TOP_SMALL": "SCY_arcSmall",
+            }
+        },
+        {
+            "autofire": false,
+            "mode": "LINKED",
+            "weapons": {
+                "WS 007": "SCY_cluster2",
+            }
+        },
+        {
+            "autofire": true,
+            "mode": "LINKED",
+            "weapons": {
+                "BOT_LARGE": "SCY_ricochet",
+            }
+        },
+        {
+            "autofire": true,
+            "mode": "LINKED",
+            "weapons": {
+                "TOP_LARGE": "SCY_kacc3",
+            }
+        },
+        {
+            "autofire": true,
+            "mode": "LINKED",
+            "weapons": {
+                "TOP_MID": "ionbeam",
+            }
+        },
+        {
+            "autofire": true,
+            "mode": "LINKED",
+            "weapons": {
+                "TOP_BOT_SMALL": "SCY_minigun1",
+                "WS 004": "SCY_intercept",
+                "WS 003": "SCY_lvds",
+                "WS 002": "vulcan",
+                "WS 001": "vulcan",
+            }
+        },
+    ],
+    "wings": [
+        "SCY_ker_wing",
+    ],
+    "modules": [
+        {"ARMOR": "SCY_orthrusAR_Standoff"},
+    ],
+}

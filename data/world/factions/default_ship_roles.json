@@ -88,6 +88,10 @@
 		"SCY_khalkotauroi_Escort": 3,
 	},
 	"combatCapital":{
+        "SCY_orthrus_Elite": 2,
+		"SCY_orthrus_Standoff": 2,
+		"SCY_orthrus_Close_Support": 2,
+        "SCY_orthrus_Brawler": 2,
 		"SCY_nemeanlion_Elite": 2,
 		"SCY_nemeanlion_Artillery": 2,
 		"SCY_nemeanlion_Brawler": 2,

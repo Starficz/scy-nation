@@ -72,6 +72,7 @@
 
       "SCY_manticore": 1,
 
+      "SCY_orthrus": 1,
       "SCY_nemeanlion": 1,
       "SCY_keto": 1,
 
@@ -116,6 +117,7 @@
 
       "SCY_manticore",
 
+      "SCY_orthrus",
       "SCY_nemeanlion",
       "SCY_keto",
 
@@ -156,6 +158,7 @@
 
       "SCY_manticore",
 
+      "SCY_orthrus",
       "SCY_nemeanlion",
       "SCY_keto",
 
@@ -197,6 +200,7 @@
 
       "SCY_manticore",
 
+      "SCY_orthrus",
       "SCY_nemeanlion",
       "SCY_keto",
 

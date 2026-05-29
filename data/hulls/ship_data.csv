@@ -60,7 +60,7 @@ Rear Right Armor,SCY_corAR,,,,0,2500,250,0,,0,0,,0,0,0,50,50,400,NONE,,,,,,,,,,,
 ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 Xanthus,SCY_xanthus,Sub-capital freighter,Scyan Engineering,,9,8000,150,4750,,100,50,,55,20,5,5,3,3000,OMNI,,45,0.6,2,,,25,50,1600,300,4,75,8,100000,2,20,480,0.25,10,10,"CIVILIAN, FREIGHTER",rare_bp,,0.7,2,4,960
-Orthrus,SCY_orthrus,Battlecruiser,Scyan Engineering,SCY_armorSwitch,24,11000,850,18500,,500,250,1,65,40,30,15,10,2500,OMNI,,90,0.55,1.85,,,250,400,250,200,5,40,10,350000,4,16,600,0.25,40,40,SHIP_WITH_MODULES,rare_bp,,0.7,2,4,960.5,
+Orthrus,SCY_orthrus,Battlecruiser,Scyan Engineering,SCY_armorSwitch,24,11000,850,18500,,500,210,1,65,40,30,15,10,2500,OMNI,,90,0.55,1.9,,,250,400,250,200,5,40,10,350000,4,16,600,0.25,40,40,SHIP_WITH_MODULES,rare_bp,,0.7,2,4,960.5,
 Keto,SCY_keto,Siege Carrier,Scyan Engineering,SCY_ciwsDrones4,26,10000,500,14300,,500,210,4,60,25,10,15,5,3200,OMNI,,90,0.6,1.5,,,300,600,400,240,8,30,9,450000,4,16,600,0.25,45,45,"CARRIER, SHIP_WITH_MODULES",rare_bp,,0.7,2,4,961
 Nemean Lion,SCY_nemeanlion,Battle Fortress,Scyan Engineering,SCY_targeting,27,15000,1000,22500,,500,215,,50,20,10,10,5,4200,OMNI,,90,0.6,2,,,300,500,300,210,7,30,8,400000,3,12,660,0.25,45,45,SHIP_WITH_MODULES,rare_bp,,0.6,2,4,962
 ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
