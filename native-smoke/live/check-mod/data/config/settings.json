@@ -1,0 +1,5 @@
+{
+  "plugins": {
+    "live_check_scy_combat": "livecheck.ScyCombatDriver"
+  }
+}

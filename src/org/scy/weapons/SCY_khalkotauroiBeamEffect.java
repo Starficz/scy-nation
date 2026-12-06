@@ -10,6 +10,7 @@ import org.apache.log4j.Logger;
 import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
 import org.magiclib.util.MagicRender;
+import org.scy.hullmods.SCY_armorChild;
 
 import java.awt.*;
 import java.util.Iterator;
@@ -59,7 +60,7 @@ public class SCY_khalkotauroiBeamEffect implements BeamEffectPlugin {
         List<ShipAPI> thePods = beam.getSource().getChildModulesCopy();
         for (Iterator<ShipAPI> iterator = thePods.iterator(); iterator.hasNext(); ) {
           ShipAPI next = iterator.next();
-          if (!next.isAlive()) {
+          if (!SCY_armorChild.isModuleAlive(next)) {
             iterator.remove();
           }
         }

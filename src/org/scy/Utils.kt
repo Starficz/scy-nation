@@ -1,5 +1,6 @@
 package org.scy
 
+import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.*
 import com.fs.starfarer.api.combat.BoundsAPI.SegmentAPI
 import com.fs.starfarer.api.util.Misc
@@ -10,6 +11,102 @@ import java.awt.Color
 import java.awt.Point
 import kotlin.math.*
 import kotlin.random.Random
+
+data class IncomingThreat(
+    val shieldFlux: Float,
+    val hullDamage: Float,
+    val empDamage: Float
+)
+
+fun fluxToShield(damageType: DamageType, damage: Float, ship: ShipAPI): Float {
+    val shield = ship.shield ?: return 0f
+    val stats = ship.mutableStats
+    val typeMult = when (damageType) {
+        DamageType.KINETIC -> 2f * stats.kineticShieldDamageTakenMult.modifiedValue
+        DamageType.HIGH_EXPLOSIVE -> 0.5f * stats.highExplosiveShieldDamageTakenMult.modifiedValue
+        DamageType.FRAGMENTATION -> 0.25f * stats.fragmentationShieldDamageTakenMult.modifiedValue
+        DamageType.ENERGY -> stats.energyShieldDamageTakenMult.modifiedValue
+        DamageType.OTHER -> 1f
+    }
+    return damage * typeMult * shield.fluxPerPointOfDamage * stats.shieldDamageTakenMult.modifiedValue
+}
+
+/**
+ * Lightweight heuristic estimating incoming projectile, missile, and beam damage
+ * likely to hit [ship] within [horizonSeconds].
+ */
+fun estimateIncomingThreat(ship: ShipAPI, horizonSeconds: Float): IncomingThreat {
+    val engine = Global.getCombatEngine() ?: return IncomingThreat(0f, 0f, 0f)
+    if (horizonSeconds <= 0f) return IncomingThreat(0f, 0f, 0f)
+
+    val shipLoc = ship.location
+    val shipVel = ship.velocity
+    val shipRadius = ship.collisionRadius
+    val armorEstimate = ship.armorGrid.armorRating * 0.5f
+
+    var totalShieldFlux = 0f
+    var totalHullDamage = 0f
+    var totalEmpDamage = 0f
+
+    for (proj in engine.projectiles) {
+        if (proj.owner == ship.owner || proj.isFading || proj.didDamage()) continue
+
+        val rx = shipLoc.x - proj.location.x
+        val ry = shipLoc.y - proj.location.y
+        val distSq = rx * rx + ry * ry
+        val maxCheckDist = max(1200f, proj.velocity.length() * horizonSeconds + shipRadius * 1.5f)
+        if (distSq > maxCheckDist * maxCheckDist) continue
+
+        val vx = proj.velocity.x - shipVel.x
+        val vy = proj.velocity.y - shipVel.y
+        val vSq = vx * vx + vy * vy
+
+        val hitRadius = shipRadius * if (proj is MissileAPI) 1.5f else 1.2f
+        val hitRadiusSq = hitRadius * hitRadius
+
+        val willHit = if (distSq <= hitRadiusSq) {
+            true
+        } else if (vSq > 1f) {
+            val dot = rx * vx + ry * vy
+            if (dot <= 0f) {
+                false
+            } else {
+                val t = (dot / vSq).coerceIn(0f, horizonSeconds)
+                val cx = rx - vx * t
+                val cy = ry - vy * t
+                (cx * cx + cy * cy) <= hitRadiusSq
+            }
+        } else {
+            false
+        }
+
+        if (!willHit) continue
+
+        val dmg = proj.damageAmount
+        val type = proj.damageType
+        totalShieldFlux += fluxToShield(type, dmg, ship)
+        val (_, hullDmg) = damageAfterArmor(type, dmg, dmg, armorEstimate, ship)
+        totalHullDamage += hullDmg
+        totalEmpDamage += proj.empAmount
+    }
+
+    val beamHorizon = min(horizonSeconds, 1.5f)
+    for (beam in engine.beams) {
+        if (beam.source?.owner == ship.owner) continue
+        val target = beam.damageTarget
+        val hitsUs = target === ship || (target is ShipAPI && target.parentStation === ship)
+        if (!hitsUs) continue
+
+        val dmg = beam.damage.computeDamageDealt(beamHorizon)
+        val type = beam.damage.type
+        totalShieldFlux += fluxToShield(type, dmg, ship)
+        val (_, hullDmg) = damageAfterArmor(type, dmg, beam.damage.damage, armorEstimate, ship)
+        totalHullDamage += hullDmg
+        totalEmpDamage += beam.damage.computeFluxDealt(beamHorizon)
+    }
+
+    return IncomingThreat(totalShieldFlux, totalHullDamage, totalEmpDamage)
+}
 
 fun calculateInterceptTime(
     shooterPos: Vector2f,

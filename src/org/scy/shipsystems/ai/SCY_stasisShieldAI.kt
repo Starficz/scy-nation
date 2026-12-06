@@ -1,14 +1,15 @@
 package org.scy.shipsystems.ai
 
-import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.*
+import com.fs.starfarer.api.util.IntervalUtil
 import org.lazywizard.lazylib.combat.AIUtils
 import org.lwjgl.util.vector.Vector2f
-import org.starficz.combataitweaks.predictor.DamageTimeline
-import org.starficz.combataitweaks.CombatAIv2
+import org.scy.estimateIncomingThreat
 
-class SCY_stasisShieldAI: ShipSystemAIScript {
-    lateinit var ship: ShipAPI
+class SCY_stasisShieldAI : ShipSystemAIScript {
+    private lateinit var ship: ShipAPI
+    private val checkInterval = IntervalUtil(0.1f, 0.2f)
+
     override fun init(
         ship: ShipAPI?,
         system: ShipSystemAPI?,
@@ -19,10 +20,19 @@ class SCY_stasisShieldAI: ShipSystemAIScript {
     }
 
     override fun advance(amount: Float, missileDangerDir: Vector2f?, collisionDangerDir: Vector2f?, target: ShipAPI?) {
-        val baseDamage = ship.customData[CombatAIv2.BASE_DAMAGE] as? DamageTimeline ?: return
+        if (!AIUtils.canUseSystemThisFrame(ship)) return
+        if (ship.shield == null) return
 
-        val currentTime = Global.getCombatEngine().getTotalElapsedTime(false)
-        if (ship.system.fluxPerUse < baseDamage.fluxToShield(currentTime, ship.system.chargeActiveDur, ship) / 2
-            && AIUtils.canUseSystemThisFrame(ship)) ship.useSystem()
+        checkInterval.advance(amount)
+        if (!checkInterval.intervalElapsed()) return
+
+        val horizon = (ship.system.chargeUpDur + ship.system.chargeActiveDur).coerceAtMost(3.5f)
+        val threat = estimateIncomingThreat(ship, horizon)
+
+        // Stasis Shield cuts shield damage by 90%, so trigger when incoming shield flux easily justifies the activation cost
+        val activationThreshold = (ship.system.fluxPerUse * 1.5f).coerceAtLeast(ship.maxFlux * 0.12f)
+        if (threat.shieldFlux >= activationThreshold) {
+            ship.useSystem()
+        }
     }
 }

@@ -12,5 +12,16 @@
     <orderEntry type="library" name="StarsectorAPI" level="application" />
     <orderEntry type="library" name="Graphics" level="application" />
     <orderEntry type="library" name="ExerelinCore" level="application" />
+    <orderEntry type="module-library">
+      <library name="PatchLibAPI">
+        <CLASSES>
+          <root url="jar://$MODULE_DIR$/../! PatchLib !/jars/PatchLibAPI.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES>
+          <root url="jar://$MODULE_DIR$/../! PatchLib !/jars/PatchLibAPI.jar!/" />
+        </SOURCES>
+      </library>
+    </orderEntry>
   </component>
 </module>

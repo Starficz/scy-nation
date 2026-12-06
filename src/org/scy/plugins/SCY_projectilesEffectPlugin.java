@@ -12,7 +12,6 @@ import org.lazywizard.lazylib.combat.CombatUtils;
 import org.lazywizard.lazylib.combat.entities.SimpleEntity;
 import org.lwjgl.util.vector.Vector2f;
 import org.magiclib.util.MagicRender;
-import org.starficz.combataitweaks.predictor.CATCombatPlugin;
 
 import java.awt.*;
 import java.util.*;
@@ -68,8 +67,6 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
     SCORCHER.clear();
     FLAKED.clear();
     cleanSlate();
-    if (!engine.hasPluginOfClass(CATCombatPlugin.class))
-      engine.addPlugin(new CATCombatPlugin());
   }
 
   public static void cleanSlate() {

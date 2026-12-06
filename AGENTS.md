@@ -6,7 +6,7 @@ Scy Nation is a faction mod for Starsector (space combat game). Mod ID: `SCY`.
 Mixed Java/Kotlin codebase (~81 Java, ~12 Kotlin files). Primary package: `org.scy`.
 Entry point: `org.scy.SCY_modPlugin` (extends `BaseModPlugin`).
 
-Required mod dependencies: **LazyLib** (`lw_lazylib`), **MagicLib** (`MagicLib`).
+Required mod dependencies: **LazyLib** (`lw_lazylib`), **MagicLib** (`MagicLib` >= 1.6.3), **! PatchLib !** (`patchlib`).
 Optional dependencies checked at runtime: GraphicsLib/ShaderLib, Nexerelin, IndEvo.
 
 ## Build / Run / Test Commands
@@ -39,6 +39,7 @@ src/
     ReflectionUtils.kt        # MethodHandle-based reflection for obfuscated code
     campaign/                 # Economy, submarkets, industries
     hullmods/                 # Hull modification scripts
+    patches/                  # PatchLib runtime bytecode patches
     plugins/                  # Per-frame combat plugins
     shipsystems/              # Ship system stat scripts
       ai/                     # Ship system AI scripts
@@ -46,11 +47,7 @@ src/
     weapons/                  # Weapon effect scripts
       ai/                     # Custom missile AI
     world/                    # Star system / world generation
-  data/                       # Legacy source tree (older package structure)
 ```
-
-The `src/data/` tree is legacy code. Some classes are referenced by Starsector CSV
-data files via fully-qualified class names -- do not move them without updating CSVs.
 
 ## Compile-Time Libraries
 
@@ -58,8 +55,9 @@ data files via fully-qualified class names -- do not move them without updating 
 |----------------|-----------------------------------------------------------|
 | StarsectorAPI  | `com.fs.starfarer.api.*` -- core game API                 |
 | LazyLib        | `org.lazywizard.lazylib.*` -- math, vectors, combat utils |
-| MagicLib       | `org.magiclib.*` -- campaign helpers, subsystems, render   |
-| Graphics       | `org.dark.shaders.*` -- ShaderLib visual effects           |
+| MagicLib       | `org.magiclib.*` -- campaign helpers, subsystems, armor   |
+| PatchLibAPI    | `patchlib.api.*` -- runtime bytecode patching             |
+| Graphics       | `org.dark.shaders.*` -- ShaderLib visual effects          |
 | ExerelinCore   | Nexerelin integration (optional)                          |
 
 Also used: `kotlinx.coroutines`, LWJGL (`org.lwjgl.*`), `java.awt.Color`/`Point`.

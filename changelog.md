@@ -5,8 +5,7 @@
 
 ### Ship Balance Changes
 - Scyan Engineering Hullmod (All Ships)
-  + New multithreaded Engagement/Retreat/Venting AI 
-
+  + Simplified standalone venting AI heuristic
 
 - Khalkotauroi
   + Gamma Ray Radiation Reactor
@@ -33,6 +32,9 @@ so a small adjustment has been made to keep these weapons relevant in the modern
   + 550 Range -> 600 Range
   
 ###  Bugfixes/Misc
+- Updated for Starsector 0.98.5a
+- Migrated armor module explosion occlusion, enhanced armor behavior, and combat paperdolls to MagicLib 1.6.3
+- Fixed Nano-needle Minigun spin preservation, barrel animation, and spin audio via PatchLib
 - Fixed refit screen displaying half shield arc for twin-shield system ships
 
 ## Version 1.11.1

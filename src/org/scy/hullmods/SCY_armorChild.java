@@ -3,23 +3,61 @@ package org.scy.hullmods;
 import com.fs.starfarer.api.combat.BaseHullMod;
 import com.fs.starfarer.api.combat.MutableShipStatsAPI;
 import com.fs.starfarer.api.combat.ShipAPI;
+import com.fs.starfarer.api.combat.WeaponAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Stats;
+import org.magiclib.hullmods.enhancedmodule.EnhancedModuleArmor;
+import org.magiclib.hullmods.enhancedmodule.ExplosionOcclusionRaycast;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class SCY_armorChild extends BaseHullMod {
 
-  private final String id = "SCY_childModule";
+  public static boolean isModuleAlive(ShipAPI module) {
+    return module != null
+        && module.getHitpoints() > 0f
+        && !module.hasTag(EnhancedModuleArmor.MODULE_DEAD);
+  }
 
-  @Override
-  public void advanceInCombat(ShipAPI ship, float amount) {
+  public static void applyEnhancedArmorToParent(ShipAPI parent) {
+    if (parent == null || parent.hasTag(EnhancedModuleArmor.MODULE_LISTENERS_ADDED)) return;
+    if (parent.getChildModulesCopy().isEmpty()) return;
 
-    if (!ship.isAlive()) return;
-    ship.setDrone(true);
+    List<ShipAPI> armedArmorModules = new ArrayList<>();
+    for (ShipAPI module : parent.getChildModulesCopy()) {
+      if (module.getVariant() == null || !module.getVariant().hasHullMod("SCY_armorChild")) continue;
+
+      boolean hasActiveWeapon = false;
+      for (WeaponAPI weapon : module.getAllWeapons()) {
+        if (!weapon.isDecorative()) {
+          hasActiveWeapon = true;
+          break;
+        }
+      }
+
+      if (hasActiveWeapon) {
+        // Keep armed armor/section modules non-hulk so built-in PD continues firing.
+        armedArmorModules.add(module);
+      } else {
+        module.addTag(EnhancedModuleArmor.HULL_MOD_ID);
+      }
+    }
+
+    EnhancedModuleArmor.apply(parent, false);
+
+    // Armed armor plates should still block explosion rays instead of passing them through.
+    for (ShipAPI armed : armedArmorModules) {
+      armed.removeTag(ExplosionOcclusionRaycast.PASS_THROUGH_OCCLUSION);
+    }
   }
 
   @Override
-  public void applyEffectsAfterShipCreation(ShipAPI ship, String id) {
-    if(!ship.hasListenerOfClass(ExplosionOcclusionRaycast.class)) ship.addListener(new ExplosionOcclusionRaycast());
-
+  public void advanceInCombat(ShipAPI ship, float amount) {
+    if (!isModuleAlive(ship)) return;
+    if (ship.getParentStation() != null) {
+      applyEnhancedArmorToParent(ship.getParentStation());
+    }
+    ship.setDrone(true);
   }
 
   @Override

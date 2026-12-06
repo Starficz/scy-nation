@@ -6,6 +6,7 @@ import com.fs.starfarer.api.combat.EveryFrameWeaponEffectPlugin;
 import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.combat.WeaponAPI;
 import com.fs.starfarer.api.util.IntervalUtil;
+import org.scy.hullmods.SCY_armorChild;
 import org.magiclib.util.MagicUI;
 
 import java.awt.*;
@@ -69,7 +70,7 @@ public class SCY_khalkotauroiMainEffect implements EveryFrameWeaponEffectPlugin 
         // modules for UI
         modules = 0;
         for (ShipAPI s : SHIP.getChildModulesCopy()) {
-          if (s.isAlive()) {
+          if (SCY_armorChild.isModuleAlive(s)) {
             modules++;
           }
         }

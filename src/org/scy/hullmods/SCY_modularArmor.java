@@ -20,13 +20,9 @@ import static org.scy.SCY_txt.txt;
 public class SCY_modularArmor extends BaseHullMod {
 
   private final String SCY_ARMOR_MOD = "SCY_ARMOR_MOD";
+  private static final String ARMOR_STATS_APPLIED_TAG = "SCY_armorStatsApplied";
   protected Object SPEED_STATUS_KEY = new Object();
   private final float SPEED_BONUS = 0.25f;
-
-  @Override
-  public void applyEffectsAfterShipCreation(ShipAPI ship, String id) {
-    if(!ship.hasListenerOfClass(ExplosionOcclusionRaycast.class)) ship.addListener(new ExplosionOcclusionRaycast());
-  }
 
   @Override
   public String getDescriptionParam(int index, ShipAPI.HullSize hullSize) {
@@ -118,14 +114,17 @@ public class SCY_modularArmor extends BaseHullMod {
       return;
     }
 
-    // apply speed boost for main ship and durability buffs to modules from main ships hullmods
+    SCY_armorChild.applyEnhancedArmorToParent(ship);
+
+    // apply speed boost for main ship and durability buffs to modules from main ship's hullmods
     ShipVariantAPI variant = Global.getSettings().getVariant(ship.getHullSpec().getBaseHullId() + "_combat");
     float modules = variant == null ? 0 : variant.getStationModules().size();
 
     float alive = 0;
     for(ShipAPI module : ship.getChildModulesCopy()){
-      if (module.getHitpoints() <= 0f) continue;
+      if (!SCY_armorChild.isModuleAlive(module)) continue;
       alive++;
+      if(module.hasTag(ARMOR_STATS_APPLIED_TAG)) continue;
       if(ship.getVariant() == null || module.getVariant() == null) continue;
 
       ShipHullSpecAPI hullSpec = module.getVariant().getHullSpec();
@@ -136,6 +135,7 @@ public class SCY_modularArmor extends BaseHullMod {
       module.getMutableStats().getKineticDamageTakenMult().modifyMult(SCY_ARMOR_MOD, mults.keMult);
       module.getMutableStats().getEnergyDamageTakenMult().modifyMult(SCY_ARMOR_MOD, mults.energyMult);
       module.getMutableStats().getHighExplosiveDamageTakenMult().modifyMult(SCY_ARMOR_MOD, mults.heMult);
+      module.addTag(ARMOR_STATS_APPLIED_TAG);
     }
 
     if(modules!=0){
@@ -213,9 +213,6 @@ public class SCY_modularArmor extends BaseHullMod {
     hullmodMap.put(HullMods.COMP_HULL, new ArmorEffect(0,0f,0,-0.2f));
     hullmodMap.put(HullMods.COMP_ARMOR, new ArmorEffect(0,-0.2f,0,0));
     hullmodMap.put(HullMods.COMP_STRUCTURE, new ArmorEffect(0,-0.2f,0,-0.2f));
-    hullmodMap.put("TADA_lightArmor", new ArmorEffect(0,-1.0f,0,0f));
-
-    hullmodMap.put("TADA_reactiveArmor", new ArmorEffect(1.25f, 1.25f, 0.66f));
 
     Map<String, ArmorEffect> capitalHullmodMap = new HashMap<>(hullmodMap);
     capitalHullmodMap.put(HullMods.HEAVYARMOR, new ArmorEffect(500,0,0,0));

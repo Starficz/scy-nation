@@ -3,6 +3,7 @@ package org.scy.shipsystems;
 import com.fs.starfarer.api.combat.MutableShipStatsAPI;
 import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.impl.combat.BaseShipSystemScript;
+import org.scy.hullmods.SCY_armorChild;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +21,7 @@ public class SCY_nemeanArmorStats extends BaseShipSystemScript {
 
     List<ShipAPI> armors = new ArrayList<>();
     for (ShipAPI a : ((ShipAPI) stats.getEntity()).getChildModulesCopy()) {
-      if (a.isAlive()) {
+      if (SCY_armorChild.isModuleAlive(a)) {
         armors.add(a);
       }
     }

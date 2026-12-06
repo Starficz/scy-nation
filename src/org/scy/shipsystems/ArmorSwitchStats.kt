@@ -10,14 +10,15 @@ import com.fs.starfarer.api.impl.combat.BaseShipSystemScript
 import com.fs.starfarer.api.plugins.ShipSystemStatsScript
 import com.fs.starfarer.api.util.Misc
 import org.lazywizard.lazylib.MathUtils
-import org.starficz.ReflectionUtils.get
-import org.starficz.ReflectionUtils.getFieldsMatching
-import org.starficz.ReflectionUtils.invoke
-import org.starficz.ReflectionUtils.set
+import org.scy.ReflectionUtils.ReflectedField
+import org.scy.ReflectionUtils.ReflectedMethod
+import org.scy.ReflectionUtils.get
+import org.scy.ReflectionUtils.getFieldsMatching
+import org.scy.ReflectionUtils.getMethodsMatching
+import org.scy.ReflectionUtils.invoke
+import org.scy.ReflectionUtils.set
+import org.scy.hullmods.SCY_armorChild
 import kotlin.math.roundToInt
-import org.starficz.ReflectionUtils.getMethodsMatching
-import org.starficz.ReflectionUtils.ReflectedField
-import org.starficz.ReflectionUtils.ReflectedMethod
 import java.util.HashMap
 
 class ArmorSwitchStats : BaseShipSystemScript() {
@@ -72,8 +73,10 @@ class ArmorSwitchStats : BaseShipSystemScript() {
     ) {
         val ship = stats?.entity as? ShipAPI ?: return
 
-        if (ship.childModulesCopy.isEmpty() || !ship.childModulesCopy.firstOrNull()!!.isAlive)
+        val armorModule = ship.childModulesCopy.firstOrNull()
+        if (!SCY_armorChild.isModuleAlive(armorModule)) {
             ship.system.forceState(ShipSystemAPI.SystemState.IDLE, 0f)
+        }
 
         val speedIncrease = 40f * effectLevel
         val lateralAccelPercentage = 150f * effectLevel

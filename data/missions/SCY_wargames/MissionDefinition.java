@@ -88,6 +88,7 @@ public class MissionDefinition implements MissionDefinitionPlugin {
                 
 		api.addToFleet(FleetSide.ENEMY, "SCY_xanthus_standard", FleetMemberType.SHIP, false);
 		api.addToFleet(FleetSide.ENEMY, "SCY_keto_combat", FleetMemberType.SHIP, false);
+		api.addToFleet(FleetSide.ENEMY, "SCY_orthrus_combat", FleetMemberType.SHIP, false);
 		api.addToFleet(FleetSide.ENEMY, "SCY_nemeanlion_combat", FleetMemberType.SHIP, true);
 		
 		

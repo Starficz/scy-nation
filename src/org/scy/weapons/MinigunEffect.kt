@@ -9,10 +9,6 @@ import org.lazywizard.lazylib.MathUtils
 import org.lazywizard.lazylib.VectorUtils
 import org.lazywizard.lazylib.ext.plus
 import org.lwjgl.util.vector.Vector2f
-import org.starficz.ReflectionUtils.get
-import org.starficz.ReflectionUtils.getFieldsWithMethodsMatching
-import org.starficz.ReflectionUtils.getMethodsMatching
-import org.starficz.ReflectionUtils.invoke
 import org.scy.getNearestSegmentOnBounds
 import org.scy.nextFloat
 import org.scy.plugins.SCY_muzzleFlashesPlugin
@@ -33,6 +29,8 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
 
     var addedMuzzleFlashes = false
     var currentChargeLevel = 0f
+    private var prevChargeLevel = 0f
+    private var wasFiring = false
     var animationTimer = 0f
     var currentSpriteFrame: Int = 0
     val ANIMATIONS_PER_FULL_ROTATION = 3f
@@ -63,7 +61,10 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
 
     override fun advance(amount: Float, engine: CombatEngineAPI?, weapon: WeaponAPI?) {
         if (weapon == null || engine == null || engine.isPaused) return
-        if (!::minigunStats.isInitialized) minigunStats = getMinigunStats(weapon.size)
+        if (!::minigunStats.isInitialized) {
+            minigunStats = getMinigunStats(weapon.size)
+            weapon.isKeepBeamTargetWhileChargingDown = true
+        }
 
         // -------------------- Update Damages/Add muzzle fx --------------------
         weapon.beams?.forEachIndexed { index, beam ->
@@ -96,25 +97,9 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
         }
 
         // -------------------- Sync Charge and play sounds --------------------
-
-        // we need actual chargedown time to be 0 to stop the beam from firing the second we let go,
-        // but losing all spin feels really bad in gameplay, so we need to manually track """chargedown"""
-
-        val weaponTracker = weapon.invoke("getWeaponTracker") ?: return
-
-        val chargeTracker = weaponTracker.get(
-            weaponTracker.getFieldsWithMethodsMatching(
-                methodParameterTypes = arrayOf(Boolean::class.java, Float::class.java)
-            ).firstOrNull() ?: return
-        ) ?: return
-
-        val chargeState = chargeTracker.invoke(
-            chargeTracker.getMethodsMatching(
-                returnType = Enum::class.java
-            ).firstOrNull() ?: return
-        ) as Enum<*>? ?: return
-
-        syncChargeLevelAndPlaySpinSounds(chargeState, weapon, chargeTracker, amount)
+        // Vanilla ChargeTracker handles smooth spin-down and resuming spin-up via real chargedown values;
+        // MinigunBeamCutPatch cuts beams as soon as charge drops below 1f.
+        playSpinSounds(weapon)
 
         // -------------------- Spin Animations --------------------
         if (weapon.slot.isHidden || (weapon.animation?.numFrames ?: 0) == 0) return
@@ -122,65 +107,45 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
 
     }
 
-    private fun syncChargeLevelAndPlaySpinSounds(
-        chargeState: Enum<*>,
-        weapon: WeaponAPI,
-        chargeTracker: Any,
-        amount: Float
-    ) {
+    private fun playSpinSounds(weapon: WeaponAPI) {
+        currentChargeLevel = weapon.chargeLevel
+        val isFiringNow = !weapon.beams.isNullOrEmpty()
+        val isSpinningUpOrActive = isFiringNow || currentChargeLevel > prevChargeLevel
 
-        val chargeUpTime = weapon.spec.beamChargeupTime/weapon.ship.mutableStats.energyRoFMult.modifiedValue
-
-        if (chargeState.name in listOf("CHARGING_UP", "ACTIVE")) {
-            // play spinUp sound when first spinning up
-            if (currentChargeLevel == 0f) {
-                Global.getSoundPlayer().playSound(
-                    "SCY_minigun_spinUp",
-                    minigunStats.pitch,
-                    0.1f,
-                    weapon.location,
-                    weapon.ship.velocity
-                )
-            }
-
-            // sync local and weapon charge levels
-            if (currentChargeLevel <= weapon.chargeLevel) currentChargeLevel = weapon.chargeLevel
-            else {
-                val chargeLevelNeeded = currentChargeLevel - weapon.chargeLevel
-                chargeTracker.invoke(
-                    chargeTracker.getMethodsMatching(
-                        parameterTypes = arrayOf(Boolean::class.java, Float::class.java)
-                    ).firstOrNull() ?: return,
-                    true, chargeLevelNeeded * chargeUpTime
-                )
-            }
-        } else {
-            // play spinDown sound when first spinning down
-            if (currentChargeLevel == 1f) {
-                Global.getSoundPlayer().playSound(
-                    "SCY_minigun_spinDown",
-                    minigunStats.pitch,
-                    0.1f,
-                    weapon.location,
-                    weapon.ship.velocity
-                )
-            }
-            // sync local and weapon charge levels
-            currentChargeLevel = (currentChargeLevel - amount / chargeUpTime).coerceAtLeast(0f)
+        if (prevChargeLevel == 0f && currentChargeLevel > 0f) {
+            Global.getSoundPlayer().playSound(
+                "SCY_minigun_spinUp",
+                minigunStats.pitch,
+                0.1f,
+                weapon.location,
+                weapon.ship.velocity
+            )
+        } else if (wasFiring && !isFiringNow && currentChargeLevel > 0f) {
+            Global.getSoundPlayer().playSound(
+                "SCY_minigun_spinDown",
+                minigunStats.pitch,
+                0.1f,
+                weapon.location,
+                weapon.ship.velocity
+            )
         }
 
-        // after charge level sync, play main spin loop
-        val volume =
-            if (chargeState.name in listOf("CHARGING_UP", "ACTIVE")) Misc.interpolate(0.15f, 0.25f, currentChargeLevel)
-            else Misc.interpolate(0f, 0.25f, currentChargeLevel)
-        Global.getSoundPlayer().playLoop(
-            "SCY_minigun_spin",
-            weapon,
-            minigunStats.pitch * Misc.interpolate(0.1f, 1f, currentChargeLevel),
-            volume,
-            weapon.location,
-            weapon.ship.velocity
-        )
+        if (currentChargeLevel > 0f) {
+            val volume =
+                if (isSpinningUpOrActive) Misc.interpolate(0.15f, 0.25f, currentChargeLevel)
+                else Misc.interpolate(0f, 0.25f, currentChargeLevel)
+            Global.getSoundPlayer().playLoop(
+                "SCY_minigun_spin",
+                weapon,
+                minigunStats.pitch * Misc.interpolate(0.1f, 1f, currentChargeLevel),
+                volume,
+                weapon.location,
+                weapon.ship.velocity
+            )
+        }
+
+        prevChargeLevel = currentChargeLevel
+        wasFiring = isFiringNow
     }
 
     private fun animateBarrelSpin(

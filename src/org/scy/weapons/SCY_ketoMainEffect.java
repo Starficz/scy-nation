@@ -9,6 +9,7 @@ import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
 import org.magiclib.util.MagicLensFlare;
 import org.magiclib.util.MagicRender;
+import org.scy.hullmods.SCY_armorChild;
 
 import java.awt.*;
 
@@ -129,14 +130,14 @@ public class SCY_ketoMainEffect implements EveryFrameWeaponEffectPlugin, OnFireE
     dot(warmup, wCharge, amount);
     heat(wCharge, hasFired);
 
-    if (!LDEATH && (LEFT == null || !LEFT.isAlive())) {
+    if (!LDEATH && !SCY_armorChild.isModuleAlive(LEFT)) {
       LDEATH = true;
       ASTRAPIOS.disable(true);
       BARREL.getAnimation().setFrame(0);
     }
 
     if (!RDEATH) {
-      if (RIGHT == null || !RIGHT.isAlive()) {
+      if (!SCY_armorChild.isModuleAlive(RIGHT)) {
         RDEATH = true;
         SHIP.getMutableStats().getFighterRefitTimeMult().modifyMult("SCY_deckDestroyed", 10);
         log.info("Deck destroyed.");

@@ -1,14 +1,18 @@
 package org.scy.shipsystems.ai
 
 import com.fs.starfarer.api.combat.*
+import com.fs.starfarer.api.combat.ShipwideAIFlags.AIFlags
 import org.lazywizard.lazylib.MathUtils
 import org.lazywizard.lazylib.VectorUtils
+import org.lazywizard.lazylib.combat.AIUtils
 import org.lwjgl.util.vector.Vector2f
+import org.magiclib.hullmods.enhancedmodule.EnhancedModuleArmor
 import org.scy.turnTowards
-import org.starficz.combataitweaks.CombatAIv2
 
 class ArmorSwitchAI : ShipSystemAIScript {
-    lateinit var ship: ShipAPI
+    private lateinit var ship: ShipAPI
+    private var flags: ShipwideAIFlags? = null
+
     override fun init(
         ship: ShipAPI,
         system: ShipSystemAPI?,
@@ -16,6 +20,7 @@ class ArmorSwitchAI : ShipSystemAIScript {
         engine: CombatEngineAPI?
     ) {
         this.ship = ship
+        this.flags = flags
     }
 
     override fun advance(
@@ -25,31 +30,46 @@ class ArmorSwitchAI : ShipSystemAIScript {
         target: ShipAPI?
     ) {
         ship.shipAI?.config?.turnToFaceWithUndamagedArmor = false
-        ship.aiFlags.setFlag(ShipwideAIFlags.AIFlags.PREFER_RIGHT_BROADSIDE, 0.1f)
-        ship.aiFlags.unsetFlag(ShipwideAIFlags.AIFlags.PREFER_LEFT_BROADSIDE)
+        ship.aiFlags.setFlag(AIFlags.PREFER_RIGHT_BROADSIDE, 0.1f)
+        ship.aiFlags.unsetFlag(AIFlags.PREFER_LEFT_BROADSIDE)
 
-        val useSysToBackoff = ship.customData[CombatAIv2.USE_MOVEMENT_SYSTEM_TO_BACKOFF] as Boolean? ?: false
-        val useSysToAdvance = ship.customData[CombatAIv2.USE_MOVEMENT_SYSTEM_TO_ADVANCE] as Boolean? ?: false
-        val noEnemies = ship.customData[CombatAIv2.BEHAVIOR_STATE] == "VANILLA_FALLBACK"
+        val armorModule = ship.childModulesCopy.firstOrNull()
+        val armorAlive = armorModule != null &&
+            armorModule.hitpoints > 0f &&
+            !armorModule.hasTag(EnhancedModuleArmor.MODULE_DEAD)
 
-        val armorTanking = ship.shipTarget != null && !noEnemies && ((ship.shield?.activeArc ?: 0f) < 30f
-                || ship.aiFlags.hasFlag(ShipwideAIFlags.AIFlags.DO_NOT_USE_SHIELDS))
+        val aiFlags = flags ?: ship.aiFlags
+        val effectiveTarget = target ?: ship.shipTarget
+        val useSysToBackoff = aiFlags.hasFlag(AIFlags.BACKING_OFF) ||
+            aiFlags.hasFlag(AIFlags.RUN_QUICKLY) ||
+            ship.fluxLevel > 0.75f
+        val useSysToAdvance = aiFlags.hasFlag(AIFlags.PURSUING) ||
+            aiFlags.hasFlag(AIFlags.HARASS_MOVE_IN) ||
+            (effectiveTarget != null && MathUtils.getDistance(ship, effectiveTarget) > 1300f)
+        val noEnemies = effectiveTarget == null && AIUtils.getNearbyEnemies(ship, 2200f).isEmpty()
 
-        val useSystem = noEnemies || armorTanking || useSysToBackoff || useSysToAdvance
-        if (!ship.system.isCoolingDown && (useSystem xor ship.system.isOn))
+        val armorTanking = effectiveTarget != null && !noEnemies && (
+            (ship.shield?.activeArc ?: 0f) < 30f ||
+                aiFlags.hasFlag(AIFlags.DO_NOT_USE_SHIELDS) ||
+                ship.fluxLevel > 0.65f
+            )
+
+        val useSystem = armorAlive && (noEnemies || armorTanking || useSysToBackoff || useSysToAdvance)
+        if (!ship.system.isCoolingDown && (useSystem xor ship.system.isOn)) {
             ship.giveCommand(ShipCommand.USE_SYSTEM, null, 0)
+        }
 
-        if (ship.childModulesCopy.isEmpty() || !ship.childModulesCopy.firstOrNull()!!.isAlive) return
+        if (!armorAlive) return
 
-        if (armorTanking || useSysToBackoff && ship.shipTarget != null) {
-            val angleToThreat = VectorUtils.getAngle(ship.location, ship.shipTarget.location)
-            val targetFacing = MathUtils.clampAngle(angleToThreat + 15f)
-
+        if (effectiveTarget != null) {
+            val angleToThreat = VectorUtils.getAngle(ship.location, effectiveTarget.location)
+            val offset = if (armorTanking || useSysToBackoff || useSysToAdvance) 15f else 30f
+            val targetFacing = MathUtils.clampAngle(angleToThreat + offset)
             turnTowards(ship, targetFacing)
         }
 
-        if (ship.shield != null && missileDangerDir == null && (armorTanking || useSysToBackoff)){
-            val shieldFacing = ship.facing + (ship.shield.activeArc/2) - 15f
+        if (ship.shield != null && missileDangerDir == null && (armorTanking || useSysToBackoff)) {
+            val shieldFacing = ship.facing + (ship.shield.activeArc / 2f) - 15f
             val shieldOverride = MathUtils.getPointOnCircumference(ship.shieldCenterEvenIfNoShield, 100f, shieldFacing)
             ship.setShieldTargetOverride(shieldOverride.x, shieldOverride.y)
         }

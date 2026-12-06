@@ -8,6 +8,7 @@ import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.combat.WeaponAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import org.apache.log4j.Logger;
+import org.scy.hullmods.SCY_armorChild;
 import org.magiclib.util.MagicAnim;
 
 import java.awt.*;
@@ -114,22 +115,22 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
     }
     Color tranparent = new Color(0, 0, 0, 0);
     // check if the modules are alive and hide the deco weapon otherwise
-    if (FL && !MFL.isAlive()) {
+    if (FL && !SCY_armorChild.isModuleAlive(MFL)) {
       DFL.setColor(tranparent);
       FL = false;
       log.info("Front Left module absent");
     }
-    if (FR && !MFR.isAlive()) {
+    if (FR && !SCY_armorChild.isModuleAlive(MFR)) {
       DFR.setColor(tranparent);
       FR = false;
       log.info("Front Right module absent");
     }
-    if (RL && !MRL.isAlive()) {
+    if (RL && !SCY_armorChild.isModuleAlive(MRL)) {
       DRL.setColor(tranparent);
       RL = false;
       log.info("Rear Left module absent");
     }
-    if (RR && !MRR.isAlive()) {
+    if (RR && !SCY_armorChild.isModuleAlive(MRR)) {
       DRR.setColor(tranparent);
       RR = false;
       log.info("Rear Right module absent");

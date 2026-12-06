@@ -3,17 +3,21 @@ package org.scy.hullmods
 import com.fs.starfarer.api.Global
 import com.fs.starfarer.api.combat.*
 import com.fs.starfarer.api.combat.ShipAPI.HullSize
+import com.fs.starfarer.api.combat.ShipwideAIFlags.AIFlags
+import com.fs.starfarer.api.combat.listeners.AdvanceableListener
 import com.fs.starfarer.api.fleet.FleetMemberAPI
 import com.fs.starfarer.api.ui.Alignment
 import com.fs.starfarer.api.ui.TooltipMakerAPI
+import com.fs.starfarer.api.util.IntervalUtil
 import com.fs.starfarer.api.util.Misc
+import org.lazywizard.lazylib.combat.AIUtils
+import org.magiclib.hullmods.enhancedmodule.EnhancedModuleArmor
 import org.magiclib.kotlin.getGoSlowBurnLevel
 import org.magiclib.subsystems.MagicSubsystemsManager.addSubsystemToShip
 import org.magiclib.util.MagicIncompatibleHullmods
 import org.scy.*
 import org.scy.subsystems.EngineJumpstart
-import org.starficz.combataitweaks.CombatAIv2
-import org.starficz.combataitweaks.ui.ConfigDialog.Companion.ENABLE_CAT_AI_TAG
+import kotlin.math.max
 
 class ScyEngineering: BaseHullMod() {
     private val VENT_MULT = 3f
@@ -50,21 +54,15 @@ class ScyEngineering: BaseHullMod() {
             }
         }
 
-        Global.getSettings().allHullModSpecs.forEach { it.tags }
-
         ship.mutableStats.ventRateMult.modifyPercent(id, ship.variant.numFluxCapacitors * VENTING_BONUS[ship.hullSize]!!)
     }
 
     override fun applyEffectsAfterShipAddedToCombatEngine(ship: ShipAPI, id: String?) {
-        // engine jumpstart and custom SCY ai
+        // engine jumpstart and standalone Scy venting heuristic
         if (ship.hullSize != HullSize.FIGHTER && ship.parentStation == null) {
             addSubsystemToShip(ship, EngineJumpstart(ship))
-
-            if(Global.getSettings().modManager.isModEnabled("CombatAITweaks")){
-                if(!ship.variant.hasTag(ENABLE_CAT_AI_TAG)) ship.variant.addTag(ENABLE_CAT_AI_TAG)
-            }
-            else{
-                if (!ship.hasListenerOfClass(CombatAIv2::class.java)) ship.addListener(CombatAIv2(ship))
+            if (!ship.hasListenerOfClass(ScyVentingAI::class.java)) {
+                ship.addListener(ScyVentingAI(ship))
             }
         }
     }
@@ -159,5 +157,52 @@ class ScyEngineering: BaseHullMod() {
                 "${VENTING_BONUS[HullSize.CAPITAL_SHIP]!!.toInt()}%")
         }
         tooltip.addImageWithText(underHeadingPad)
+    }
+
+    /**
+     * Lightweight heuristic venting AI that leverages Scy's fast active venting
+     * without overriding vanilla movement/positioning AI.
+     */
+    class ScyVentingAI(private val ship: ShipAPI) : AdvanceableListener {
+        private val checkInterval = IntervalUtil(0.15f, 0.25f)
+
+        override fun advance(amount: Float) {
+            val engine = Global.getCombatEngine() ?: return
+            if (engine.isPaused || !ship.isAlive || ship.parentStation != null || !engine.isEntityInPlay(ship)) return
+            if (engine.playerShip === ship && !engine.isUIAutopilotOn) return
+            if (ship.fluxTracker.isOverloadedOrVenting) return
+
+            checkInterval.advance(amount)
+            if (!checkInterval.intervalElapsed()) return
+
+            val fluxLevel = ship.fluxLevel
+            if (fluxLevel < 0.35f) return
+            if (ship.aiFlags.hasFlag(AIFlags.DO_NOT_VENT)) return
+
+            val backingOff = ship.aiFlags.hasFlag(AIFlags.BACKING_OFF) || ship.aiFlags.hasFlag(AIFlags.RUN_QUICKLY)
+            val noCloseEnemies = AIUtils.getNearbyEnemies(ship, 900f).isEmpty()
+            if (fluxLevel < 0.55f && !backingOff && !noCloseEnemies) return
+
+            val unfoldTime = ship.shield?.unfoldTime ?: 0f
+            val ventWindow = ship.fluxTracker.timeToVent + unfoldTime + 0.35f
+            val threat = estimateIncomingThreat(ship, ventWindow)
+
+            val totalModules = ship.childModulesCopy.size
+            val liveModules = ship.childModulesCopy.count {
+                it.hitpoints > 0f && !it.hasTag(EnhancedModuleArmor.MODULE_DEAD)
+            }
+            val armorSafetyMult = if (totalModules > 0) {
+                Misc.interpolate(1f, 2.5f, liveModules / totalModules.toFloat())
+            } else {
+                1f
+            }
+
+            val safeHullThreshold = max(ship.maxHitpoints * 0.06f, ship.armorGrid.armorRating * 0.6f) * armorSafetyMult
+            val safeEmpThreshold = max(500f, ship.maxHitpoints * 0.15f) * armorSafetyMult
+
+            if (threat.hullDamage < safeHullThreshold && threat.empDamage < safeEmpThreshold) {
+                ship.giveCommand(ShipCommand.VENT_FLUX, null, 0)
+            }
+        }
     }
 }
