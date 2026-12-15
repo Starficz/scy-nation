@@ -1,7 +1,7 @@
 {
     "displayName": "Brawler",
-    "fluxCapacitors": 35,
-    "fluxVents": 35,
+    "fluxCapacitors": 33,
+    "fluxVents": 33,
     "goalVariant": true,
     "hullId": "SCY_orthrus",
     "hullMods": [
@@ -21,13 +21,6 @@
         },
         {
             "autofire": false,
-            "mode": "LINKED",
-            "weapons": {
-                "BOT_LARGE": "SCY_swarmer",
-            }
-        },
-        {
-            "autofire": false,
             "mode": "ALTERNATING",
             "weapons": {
                 "WS 006": "swarmer",
@@ -39,6 +32,13 @@
             "mode": "LINKED",
             "weapons": {
                 "TOP_LARGE": "SCY_uheb",
+            }
+        },
+        {
+            "autofire": true,
+            "mode": "LINKED",
+            "weapons": {
+                "BOT_LARGE": "SCY_uheb",
             }
         },
         {

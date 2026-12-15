@@ -24,8 +24,11 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
   private static final String teleporter_ID = "SCY_teleporterShell_shot";
 
   // effects
+  private static final Vector2f ZERO_VEC = new Vector2f();
   private static final Color EXPLOSION_COLOR = new Color(250, 100, 50, 150);
   private static final Color FLASH_COLOR = new Color(50, 200, 250, 255);
+  private static final Color HIT_PARTICLE_COLOR = new Color(249, 246, 202);
+  private static final Color TELEPORT_AFTERIMAGE_COLOR = new Color(255, 255, 255, 50);
   private static final Color SMOKE1_COLOR = new Color(100, 100, 100, 200);
   private static final Color SMOKE2_COLOR = new Color(75, 75, 75, 175);
   private static final Color SMOKE3_COLOR = new Color(40, 40, 40, 130);
@@ -89,71 +92,52 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
 
       // list all projectiles
       List<DamagingProjectileAPI> projectiles = engine.getProjectiles();
-      if (!projectiles.isEmpty()) {
-        for (DamagingProjectileAPI p : projectiles) {
-          // sort SCY missiles first
-          if (p instanceof MissileAPI
-              && p.getProjectileSpecId() != null
-              && p.getProjectileSpecId().startsWith("SCY")) {
-            // self-destruction effect if fading
-            if (p.isFading()) {
+      for (int i = 0, size = projectiles.size(); i < size; i++) {
+        DamagingProjectileAPI p = projectiles.get(i);
+        // sort SCY missiles first
+        if (p instanceof MissileAPI) {
+          // self-destruction effect if fading
+          if (p.isFading()) {
+            String specId = p.getProjectileSpecId();
+            if (specId != null && specId.startsWith("SCY")) {
               applySelfDestruct((MissileAPI) p, engine);
             }
           }
-          // then bullets
-          else {
-            if (p.getProjectileSpecId() != null && p.getProjectileSpecId().startsWith("SCY")) {
-              switch (p.getProjectileSpecId()) {
-                case area_ID:
-                  boolean proxFuse = false;
-                  ShipAPI s = AIUtils.getNearestEnemy(p);
-                  if (s != null && MathUtils.isWithinRange(p.getLocation(), s.getLocation(), 50)) {
+        }
+        // then bullets
+        else {
+          String specId = p.getProjectileSpecId();
+          if (specId != null && specId.startsWith("SCY")) {
+            switch (specId) {
+              case area_ID:
+                boolean proxFuse = false;
+                ShipAPI s = AIUtils.getNearestEnemy(p);
+                if (s != null && MathUtils.isWithinRange(p.getLocation(), s.getLocation(), 50)) {
+                  proxFuse = true;
+                } else {
+                  MissileAPI m = AIUtils.getNearestEnemyMissile(p);
+                  if (m != null
+                      && MathUtils.isWithinRange(p.getLocation(), m.getLocation(), 100)) {
                     proxFuse = true;
-                  } else {
-                    MissileAPI m = AIUtils.getNearestEnemyMissile(p);
-                    if (m != null
-                        && MathUtils.isWithinRange(p.getLocation(), m.getLocation(), 100)) {
-                      proxFuse = true;
-                    }
                   }
-                  if (proxFuse || p.isFading()) {
-                    DamagingProjectileAPI flak = p;
-                    SCORCHER.put(flak, 0);
-                    engine.removeEntity(p);
-                  }
-                  p.setDamageAmount(FLAK_DAMAGE);
-                  break;
+                }
+                if (proxFuse || p.isFading()) {
+                  DamagingProjectileAPI flak = p;
+                  SCORCHER.put(flak, 0);
+                  engine.removeEntity(p);
+                }
+                p.setDamageAmount(FLAK_DAMAGE);
+                break;
 
-                case ricochet_ID:
-                  if (p.isFading() && !p.didDamage()) {
-                    applyRicochetEffect(p, engine);
-                  }
-                  break;
+              case ricochet_ID:
+                if (p.isFading() && !p.didDamage()) {
+                  applyRicochetEffect(p, engine);
+                }
+                break;
 
-                case teleporter_ID:
-                  p.setDamageAmount(0);
-                  break;
-
-                  //                                case orionFake_ID:
-                  //                                    engine.removeEntity(p);
-                  //                                    break;
-                  //
-                  //                                case orion_ID:
-                  //
-                  //                                    if(!ORION.containsKey(p)){
-                  //                                        ORION.put(p,
-                  // MagicTrailPlugin.getUniqueID());
-                  //                                    }
-                  //
-                  //                                    applyOrionTrail(p);
-                  //
-                  //                                    if(p.getSource().isAlive() &&
-                  // p.getDamageAmount()>25){
-                  //                                        applyOrionEffect(p);
-                  //                                    }
-
-                  //                                    break;
-              }
+              case teleporter_ID:
+                p.setDamageAmount(0);
+                break;
             }
           }
         }
@@ -193,18 +177,19 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
               SCORCHER.entrySet().iterator();
           iter.hasNext(); ) {
         Map.Entry<DamagingProjectileAPI, Integer> entry = iter.next();
+        DamagingProjectileAPI proj = entry.getKey();
+        ShipAPI source = proj.getSource();
+        int count = entry.getValue();
 
         float bonus;
-        if (entry.getKey().getSource() != null) {
+        if (source != null) {
           bonus =
               1
                   - Math.min(
                       1,
                       Math.max(
                           0,
-                          entry
-                              .getKey()
-                              .getSource()
+                          source
                               .getMutableStats()
                               .getAutofireAimAccuracy()
                               .getModifiedValue()));
@@ -212,27 +197,28 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
           bonus = 1;
         }
 
-        if (entry.getValue() >= SUBSHOTS) {
+        if (count >= SUBSHOTS) {
           iter.remove();
         } else {
           // add a random number of sub shot explosions
+          Vector2f projLoc = proj.getLocation();
           float random = 1 + (float) Math.random() * 3;
           for (int i = 0; i <= random; i++) {
 
             Vector2f cPoint =
                 MathUtils.getRandomPointOnCircumference(
-                    entry.getKey().getLocation(),
-                    (1 + entry.getValue()) * RADIUS / SUBSHOTS * (0.75f + (bonus / 4)));
+                    projLoc,
+                    (1 + count) * RADIUS / SUBSHOTS * (0.75f + (bonus / 4)));
 
             // add an explosion effect at that point
             //                        for (int u = 0; u <= 1; u++) {
             engine.addHitParticle(
                 cPoint,
-                MathUtils.getRandomPointOnCircumference(new Vector2f(), 300f),
+                MathUtils.getRandomPointOnCircumference(ZERO_VEC, 300f),
                 MathUtils.getRandomNumberInRange(2f, 4f),
                 15f,
                 0.35f,
-                new Color(249, 246, 202));
+                HIT_PARTICLE_COLOR);
             //                        }
 
             if (MagicRender.screenCheck(0.5f, cPoint)) {
@@ -240,13 +226,13 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
               // maxDuration);
               engine.spawnExplosion(
                   cPoint,
-                  new Vector2f(),
+                  ZERO_VEC,
                   EXPLOSION_COLOR,
                   MathUtils.getRandomNumberInRange(50f, 80f),
                   0.1f);
               engine.spawnExplosion(
                   cPoint,
-                  new Vector2f(),
+                  ZERO_VEC,
                   FLASH_COLOR,
                   MathUtils.getRandomNumberInRange(30f, 50f),
                   0.1f);
@@ -256,33 +242,29 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
               // float duration, Color color);
               engine.addSmokeParticle(
                   cPoint,
-                  new Vector2f(),
-                  MathUtils.getRandomNumberInRange(
-                      50f - entry.getValue() * 2, 70f - entry.getValue()),
+                  ZERO_VEC,
+                  MathUtils.getRandomNumberInRange(50f - count * 2, 70f - count),
                   0.1f,
                   3f,
                   SMOKE4_COLOR);
               engine.addSmokeParticle(
                   cPoint,
-                  new Vector2f(),
-                  MathUtils.getRandomNumberInRange(
-                      45f - entry.getValue() * 2, 60f - entry.getValue()),
+                  ZERO_VEC,
+                  MathUtils.getRandomNumberInRange(45f - count * 2, 60f - count),
                   0.1f,
                   1.5f,
                   SMOKE3_COLOR);
               engine.addSmokeParticle(
                   cPoint,
-                  new Vector2f(),
-                  MathUtils.getRandomNumberInRange(
-                      40f - entry.getValue() * 2, 50f - entry.getValue()),
+                  ZERO_VEC,
+                  MathUtils.getRandomNumberInRange(40f - count * 2, 50f - count),
                   0.1f,
                   0.75f,
                   SMOKE2_COLOR);
               engine.addSmokeParticle(
                   cPoint,
-                  new Vector2f(),
-                  MathUtils.getRandomNumberInRange(
-                      35f - entry.getValue() * 2, 40f - entry.getValue()),
+                  ZERO_VEC,
+                  MathUtils.getRandomNumberInRange(35f - count * 2, 40f - count),
                   0.1f,
                   0.25f,
                   SMOKE1_COLOR);
@@ -290,76 +272,79 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
 
             // damage nearby missiles
             List<MissileAPI> nearbyMissiles = CombatUtils.getMissilesWithinRange(cPoint, 100f);
-            if (!nearbyMissiles.isEmpty()) {
-              for (MissileAPI missile : nearbyMissiles) {
-                if (missile.getCollisionClass() != CollisionClass.NONE) {
-                  engine.applyDamage(
-                      missile,
-                      cPoint,
-                      FLAK_DAMAGE,
-                      DamageType.FRAGMENTATION,
-                      0f,
-                      false,
-                      false,
-                      entry.getKey().getSource());
-                }
+            for (int mIdx = 0, mSize = nearbyMissiles.size(); mIdx < mSize; mIdx++) {
+              MissileAPI missile = nearbyMissiles.get(mIdx);
+              if (missile.getCollisionClass() != CollisionClass.NONE) {
+                engine.applyDamage(
+                    missile,
+                    cPoint,
+                    FLAK_DAMAGE,
+                    DamageType.FRAGMENTATION,
+                    0f,
+                    false,
+                    false,
+                    source);
               }
             }
 
             // damage nearby ships
             List<ShipAPI> nearbyShips = CombatUtils.getShipsWithinRange(cPoint, 100f);
-            if (!nearbyShips.isEmpty()) {
-              for (ShipAPI ship : nearbyShips) {
-                if (ship != entry.getKey().getSource()
-                    && ship.getCollisionClass() != CollisionClass.NONE) {
-                  engine.applyDamage(
-                      ship,
-                      cPoint,
-                      FLAK_DAMAGE,
-                      DamageType.FRAGMENTATION,
-                      0f,
-                      false,
-                      false,
-                      entry.getKey().getSource());
-                  // debuff weapons
-                  FLAKED.put(ship, 2f);
-                  ship.getMutableStats().getAutofireAimAccuracy().modifyMult(FLAK_ID, 0.25f);
-                  ship.getMutableStats().getBallisticWeaponDamageMult().modifyMult(FLAK_ID, 0.75f);
-                  ship.getMutableStats().getBeamWeaponDamageMult().modifyMult(FLAK_ID, 0.75f);
-                  ship.getMutableStats().getEnergyWeaponDamageMult().modifyMult(FLAK_ID, 0.75f);
-                  ship.getMutableStats().getWeaponTurnRateBonus().modifyMult(FLAK_ID, 0.75f);
-                  ship.getMutableStats().getWeaponDamageTakenMult().modifyMult(FLAK_ID, 2f);
-                }
+            for (int sIdx = 0, sSize = nearbyShips.size(); sIdx < sSize; sIdx++) {
+              ShipAPI ship = nearbyShips.get(sIdx);
+              if (ship != source && ship.getCollisionClass() != CollisionClass.NONE) {
+                engine.applyDamage(
+                    ship,
+                    cPoint,
+                    FLAK_DAMAGE,
+                    DamageType.FRAGMENTATION,
+                    0f,
+                    false,
+                    false,
+                    source);
+                // debuff weapons
+                FLAKED.put(ship, 2f);
+                MutableShipStatsAPI stats = ship.getMutableStats();
+                stats.getAutofireAimAccuracy().modifyMult(FLAK_ID, 0.25f);
+                stats.getBallisticWeaponDamageMult().modifyMult(FLAK_ID, 0.75f);
+                stats.getBeamWeaponDamageMult().modifyMult(FLAK_ID, 0.75f);
+                stats.getEnergyWeaponDamageMult().modifyMult(FLAK_ID, 0.75f);
+                stats.getWeaponTurnRateBonus().modifyMult(FLAK_ID, 0.75f);
+                stats.getWeaponDamageTakenMult().modifyMult(FLAK_ID, 2f);
               }
             }
             // add one explosion to the counter
-            SCORCHER.put(entry.getKey(), entry.getValue() + 1);
+            count++;
           }
+          entry.setValue(count);
           // play the sound only once per step
           Global.getSoundPlayer()
               .playSound(
                   SOUND_ID,
                   MathUtils.getRandomNumberInRange(0.25f, 0.75f),
-                  (10f - (float) entry.getValue()) / 10f,
-                  entry.getKey().getLocation(),
-                  new Vector2f());
+                  (10f - (float) count) / 10f,
+                  projLoc,
+                  ZERO_VEC);
         }
       }
 
       // now check the ships under FLAK for weapon debuff
+      float maxInterval = scorcherTimer.getMaxInterval();
       for (Iterator<Map.Entry<ShipAPI, Float>> iter = FLAKED.entrySet().iterator();
           iter.hasNext(); ) {
         Map.Entry<ShipAPI, Float> entry = iter.next();
-        if (!entry.getKey().isAlive() || entry.getValue() - scorcherTimer.getMaxInterval() < 0) {
-          entry.getKey().getMutableStats().getAutofireAimAccuracy().unmodify(FLAK_ID);
-          entry.getKey().getMutableStats().getBallisticWeaponDamageMult().unmodify(FLAK_ID);
-          entry.getKey().getMutableStats().getBeamWeaponDamageMult().unmodify(FLAK_ID);
-          entry.getKey().getMutableStats().getEnergyWeaponDamageMult().unmodify(FLAK_ID);
-          entry.getKey().getMutableStats().getWeaponTurnRateBonus().unmodify(FLAK_ID);
-          entry.getKey().getMutableStats().getWeaponDamageTakenMult().unmodify(FLAK_ID);
+        ShipAPI ship = entry.getKey();
+        float remaining = entry.getValue() - maxInterval;
+        if (!ship.isAlive() || remaining < 0) {
+          MutableShipStatsAPI stats = ship.getMutableStats();
+          stats.getAutofireAimAccuracy().unmodify(FLAK_ID);
+          stats.getBallisticWeaponDamageMult().unmodify(FLAK_ID);
+          stats.getBeamWeaponDamageMult().unmodify(FLAK_ID);
+          stats.getEnergyWeaponDamageMult().unmodify(FLAK_ID);
+          stats.getWeaponTurnRateBonus().unmodify(FLAK_ID);
+          stats.getWeaponDamageTakenMult().unmodify(FLAK_ID);
           iter.remove();
         } else {
-          entry.setValue(entry.getValue() - scorcherTimer.getMaxInterval());
+          entry.setValue(remaining);
         }
       }
     }
@@ -631,34 +616,22 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
   }
 
   private void teleport(float amount, CombatEngineAPI engine) {
-    for (Iterator<CombatEntityAPI> iter = TELEPORT.keySet().iterator(); iter.hasNext(); ) {
-      CombatEntityAPI C = iter.next();
-      if (!engine.isEntityInPlay(C)
-          || MathUtils.isWithinRange(C.getLocation(), TELEPORT.get(C), 30)) {
+    for (Iterator<Map.Entry<CombatEntityAPI, Vector2f>> iter = TELEPORT.entrySet().iterator();
+        iter.hasNext(); ) {
+      Map.Entry<CombatEntityAPI, Vector2f> entry = iter.next();
+      CombatEntityAPI C = entry.getKey();
+      Vector2f dest = entry.getValue();
+      Vector2f curLoc = C.getLocation();
+      if (!engine.isEntityInPlay(C) || MathUtils.isWithinRange(curLoc, dest, 30)) {
         iter.remove();
       } else {
-        float x = 10 * amount * (TELEPORT.get(C).x - C.getLocation().x);
-        float y = 10 * amount * (TELEPORT.get(C).y - C.getLocation().y);
-        Vector2f targetPos = new Vector2f(C.getLocation().x + x, C.getLocation().y + y);
+        float x = 10 * amount * (dest.x - curLoc.x);
+        float y = 10 * amount * (dest.y - curLoc.y);
+        Vector2f targetPos = new Vector2f(curLoc.x + x, curLoc.y + y);
         if (C instanceof ShipAPI && MagicRender.screenCheck(0.15f, targetPos)) {
-          /*
-          public void addAfterimage(
-              Color color,
-              float locX,
-              float locY,
-              float velX,
-              float velY,
-              float maxJitter,
-              float in,
-              float dur,
-              float out,
-              boolean additive,
-              boolean combineWithSpriteColor,
-              boolean aboveShip)
-          */
           ((ShipAPI) C)
               .addAfterimage(
-                  new Color(255, 255, 255, 50),
+                  TELEPORT_AFTERIMAGE_COLOR,
                   0,
                   0,
                   -10 * x,
@@ -725,10 +698,11 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
           }
           // restore the original collision class
           Map<CombatEntityAPI, CollisionClass> theCollisions = singularity.COLLISIONS;
-          for (CombatEntityAPI object : theCollisions.keySet()) {
+          for (Map.Entry<CombatEntityAPI, CollisionClass> colEntry : theCollisions.entrySet()) {
+            CombatEntityAPI object = colEntry.getKey();
             if (engine.isEntityInPlay(object)
                 && object.getCollisionClass() == CollisionClass.ASTEROID) {
-              object.setCollisionClass(theCollisions.get(object));
+              object.setCollisionClass(colEntry.getValue());
             }
           }
           // remove the whole thing
@@ -743,8 +717,10 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
               CombatUtils.getEntitiesWithinRange(singularity.LOC, power * 500);
           if (pull != null) {
             float force;
+            Color shipAfterimageColor = null;
 
-            for (CombatEntityAPI tmp : pull) {
+            for (int pIdx = 0, pSize = pull.size(); pIdx < pSize; pIdx++) {
+              CombatEntityAPI tmp = pull.get(pIdx);
               // skip module parts and fixed stations
               if (tmp instanceof ShipAPI
                   && (((ShipAPI) tmp).getParentStation() != null
@@ -777,25 +753,28 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
                 if (tmp instanceof ShipAPI) {
                   ShipAPI ship = (ShipAPI) tmp;
 
-                  Vector2f sVel = MathUtils.getPoint(new Vector2f(), force * 5, angle);
-                  Color color = new Color(power / 9, power / 10, power / 7, power / 10);
-                  /*
-                  public void addAfterimage(
-                      Color color,
-                      float locX,
-                      float locY,
-                      float velX,
-                      float velY,
-                      float maxJitter,
-                      float in,
-                      float dur,
-                      float out,
-                      boolean additive,
-                      boolean combineWithSpriteColor,
-                      boolean aboveShip)
-                  */
+                  Vector2f sVel = MathUtils.getPoint(ZERO_VEC, force * 5, angle);
+                  if (shipAfterimageColor == null) {
+                    shipAfterimageColor =
+                        new Color(
+                            (int) ((power / 9f) * 255 + 0.5),
+                            (int) ((power / 10f) * 255 + 0.5),
+                            (int) ((power / 7f) * 255 + 0.5),
+                            (int) ((power / 10f) * 255 + 0.5));
+                  }
                   ship.addAfterimage(
-                      color, 0, 0, sVel.x, sVel.y, 2f, 0.1f, 0.2f, 0.3f, false, true, false);
+                      shipAfterimageColor,
+                      0,
+                      0,
+                      sVel.x,
+                      sVel.y,
+                      2f,
+                      0.1f,
+                      0.2f,
+                      0.3f,
+                      false,
+                      true,
+                      false);
                 }
 
                 if (tmp instanceof MissileAPI && Math.random() < 0.25) {
@@ -851,7 +830,7 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
             // GLOW!
             engine.addSmoothParticle(
                 singularity.LOC,
-                new Vector2f(),
+                ZERO_VEC,
                 100 + 100 * (float) Math.random() + 75 * power,
                 1,
                 0.5f + 1f * (float) Math.random(),
@@ -859,7 +838,7 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
 
             engine.addHitParticle(
                 singularity.LOC,
-                new Vector2f(),
+                ZERO_VEC,
                 25 * power + 50 * (float) Math.random(),
                 1,
                 0.25f + 0.5f * (float) Math.random(),
@@ -872,15 +851,15 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
               float azimut = angle + 180 - 90 * (radius / 1500);
               Color particles =
                   new Color(
-                      0.1f + 0.2f * (1000 - radius) / 1000,
-                      0.2f + 0.25f * (1000 - radius) / 1000,
-                      0.7f);
+                      (int) ((0.1f + 0.2f * (1000 - radius) / 1000) * 255 + 0.5),
+                      (int) ((0.2f + 0.25f * (1000 - radius) / 1000) * 255 + 0.5),
+                      179);
 
               // public void addSmoothParticle(Vector2f loc, Vector2f vel, float size, float
               // brightness, float duration, Color color)
               engine.addSmoothParticle(
                   MathUtils.getPoint(singularity.LOC, radius, angle),
-                  MathUtils.getPoint(new Vector2f(), 50 + (1000 - radius) / 6, azimut),
+                  MathUtils.getPoint(ZERO_VEC, 50 + (1000 - radius) / 6, azimut),
                   10 + (float) Math.random() * 10,
                   1,
                   radius / 500,
@@ -938,9 +917,7 @@ public class SCY_projectilesEffectPlugin extends BaseEveryFrameCombatPlugin {
 
 
   public void setLocation(CombatEntityAPI entity, Vector2f location) {
-    Vector2f dif = new Vector2f(location);
-    Vector2f.sub(location, entity.getLocation(), dif);
-    Vector2f.add(entity.getLocation(), dif, entity.getLocation());
+    entity.getLocation().set(location.x, location.y);
   }
 
   @Override

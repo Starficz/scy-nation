@@ -39,7 +39,7 @@ public class SCY_phaseTorpedoAI implements MissileAIPlugin, GuidedMissileAI {
   private final MagicTargeting.targetSeeking seeking = MagicTargeting.targetSeeking.NO_RANDOM;
 
   // range under which the missile start to get progressively more precise in game units.
-  private static float PRECISION_RANGE = 500;
+  private static final float PRECISION_RANGE_SQ = (2f * 500f) * (2f * 500f);
   private static final float DETONATION_RANGE = 400;
 
   // Leading loss without ECCM hullmod. The higher, the less accurate the leading calculation will
@@ -70,11 +70,11 @@ public class SCY_phaseTorpedoAI implements MissileAIPlugin, GuidedMissileAI {
   public SCY_phaseTorpedoAI(MissileAPI missile, ShipAPI launchingShip) {
     this.MISSILE = missile;
     MAX_SPEED = missile.getMaxSpeed();
-    if (missile.getSource().getVariant().getHullMods().contains("eccm")) {
+    if (missile.getSource() != null
+        && missile.getSource().getVariant() != null
+        && missile.getSource().getVariant().getHullMods().contains("eccm")) {
       ECCM = 0.8f;
     }
-    // calculate the precision range factor
-    PRECISION_RANGE = (float) Math.pow((2 * PRECISION_RANGE), 2);
   }
 
   //////////////////////
@@ -146,7 +146,7 @@ public class SCY_phaseTorpedoAI implements MissileAIPlugin, GuidedMissileAI {
               Math.max(
                   0.05f,
                   MathUtils.getDistanceSquared(MISSILE.getLocation(), target.getLocation())
-                      / PRECISION_RANGE));
+                      / PRECISION_RANGE_SQ));
 
       // best intercepting point
       lead =

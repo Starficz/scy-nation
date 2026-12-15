@@ -1,12 +1,9 @@
 ## Version 1.12.0
 ### New Ship
 - Orthrus-Class Battlecruiser
-  - Featuring a Unique Armor mode mechanic, with Weapon arc changes
+  - Conceived after the Scy Nation's reconnection with the Sector to fill the need for a fast capital where the Nemean Lion is too slow, adapting its hydraulic armor into a single asymmetric flank plate. Built for rapid-response operations far from Tartarus, it rewards captains who can master its offset defense and shifting arcs.
 
 ### Ship Balance Changes
-- Scyan Engineering Hullmod (All Ships)
-  + Simplified standalone venting AI heuristic
-
 - Khalkotauroi
   + Gamma Ray Radiation Reactor
     + 1000 Range -> 1050 Range
@@ -30,12 +27,52 @@ so a small adjustment has been made to keep these weapons relevant in the modern
   + 150 Damage/Shot -> 165 Damage/Shot (now at 1.0 efficiency)
 - HEMor mk.1
   + 550 Range -> 600 Range
-  
+  + 210 Flux/Shot -> 175 Flux/Shot (1.2 -> 1.0 flux/damage)
+
+With the vanilla Phase Lance getting nerfed in 0.98.5a, the Scatter Beam's flux efficiency has been pulled back a bit to stay in line.
+- Scatter Beam
+  - 210 flux/s -> 280 flux/s (0.6 -> 0.8 flux/damage)
+
+Laser Torpedoes have been moved over to vanilla's DEM missile system (like the Dragonfire),
+making them much more reliable, visually cleaner, and properly scaling with missile damage modifiers.
+- Laser Torpedo Rack / Laser Torpedo Pod
+  + Reworked onto vanilla's DEM beam payload with targeting lasers and sweeping 10-beam bursts
+  + Properly benefits from missile damage modifiers (and updated stat card tooltip)
+  + Removed the half-damage penalty on direct hits
+
+- Anti-Missiles Pad & Auxiliary Anti-Missile Launcher
+  + General improvements to targeting, flight pathing, and fleet-wide coordination
+  + 20 Hitpoints -> 60 Hitpoints (no longer instantly destroyed by targeting lasers)
+  + Now engages fighters when no enemy missiles are in range (Pad keeps 2 ammo in reserve)
+  - 5s Flight Time -> 3.25s (Pad) / 2.75s (Auxiliary)
+
+- Interception Gun
+  + Added custom autofire AI that prioritizes missiles, coordinates shots across mounts, keeps 2 rounds in reserve when engaging fighters, and ignores non-fighter ship hulls
+  - 4 Max Ammo -> 3 Max Ammo
+
+### AI
+- Reworked and reviewed Scy's standalone Active Venting and Stasis Shield AIs
+- Reworked shared missile guidance (MRMs, Swarmers) with cleaner forward-thrust flight paths
+- Added dedicated ship-system AI for the Orthrus so AI captains handle its asymmetric armor and shifting arcs cleanly
+
+### Campaign & Economy
+- Added the unique **Micro-Autofactory** industry on Elysee / Hephaistos Shipyard (`+40%` ship quality, modular supplies, no nanoforge pollution)
+- Increased Tartarus Processing Station and Styx Mining Colony starting populations from 4 to 5
+- Fixed Amity Ship Discount Market submarket cleanup on disruption/shutdown and guarded against empty faction-picker loops in `SCY_amityDealer`
+- Enabled story-point improvements (`canImproveToIncreaseProduction`) on Antimatter Net and Greenhouse Farming, and fixed Greenhouse deficit scaling
+- Fixed `SCY_incom` null-safety/deficit checks and unlocked the Intelligence Command Center blueprint once reaching Welcoming standing with the Scy Nation
+- Fixed Acheron name reservation (`ProcgenUsedNames.notifyUsed`), null-safe Tyle/Askonia outpost placement in random-sector games, military submarket assignment in `MarketHelpers`, and Persean League ID (`persean`) in `modSettings.json`
+- Fixed typos across Scy market flavor text in `rules.csv` and updated the Star Fortress industry icon
+
 ###  Bugfixes/Misc
-- Updated for Starsector 0.98.5a
+- Updated for Starsector 0.98.5a (including `salMult` support in `ship_data.csv` and `MODULE` hint on Khalkotauroi power modules)
 - Migrated armor module explosion occlusion, enhanced armor behavior, and combat paperdolls to MagicLib 1.6.3
-- Fixed Nano-needle Minigun spin preservation, barrel animation, and spin audio via PatchLib
+- Added smooth anti-aliased HUD paperdoll cutouts for modular armor ships via PatchLib
+- Fixed Nano-needle Minigun spin preservation, barrel animation, beam cutoff, and spin audio via PatchLib
 - Fixed refit screen displaying half shield arc for twin-shield system ships
+- Fixed Phase Torpedo static precision-range bug that degraded accuracy over repeated launches
+- Reduced per-frame combat allocations across Scy plugins, weapon effects, and AI scripts for better performance in large battles
+- Updated Tisiphone and Interception Gun descriptions to match their current behavior
 
 ## Version 1.11.1
 - Fixed Twin-Layer Shielding not resetting correctly

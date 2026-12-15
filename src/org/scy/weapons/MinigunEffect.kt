@@ -7,7 +7,6 @@ import com.fs.starfarer.api.util.IntervalUtil
 import com.fs.starfarer.api.util.Misc
 import org.lazywizard.lazylib.MathUtils
 import org.lazywizard.lazylib.VectorUtils
-import org.lazywizard.lazylib.ext.plus
 import org.lwjgl.util.vector.Vector2f
 import org.scy.getNearestSegmentOnBounds
 import org.scy.nextFloat
@@ -18,10 +17,15 @@ import kotlin.random.Random
 import kotlin.random.nextInt
 
 class MinigunEffect: EveryFrameWeaponEffectPlugin {
+    companion object {
+        private val TRANSPARENT = Color(0, 0, 0, 0)
+        private val MUZZLE_GLOW_COLOR = Color(255, 50, 25, 128)
+    }
+
     val SPLINTER_HIT_OFFSET = 5f
 
     private var init = false
-    private lateinit var minigunStats: MinigunStats
+    private var minigunStats: MinigunStats? = null
 
     private val beamTextureTimer = IntervalUtil(1/40f, 1/15f) // these timings are mostly arbitrary on what looks good
     private val beamImpactSoundTimer = IntervalUtil(1/15f, 1/10f)
@@ -61,34 +65,39 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
 
     override fun advance(amount: Float, engine: CombatEngineAPI?, weapon: WeaponAPI?) {
         if (weapon == null || engine == null || engine.isPaused) return
-        if (!::minigunStats.isInitialized) {
-            minigunStats = getMinigunStats(weapon.size)
+        val stats = minigunStats ?: getMinigunStats(weapon.size).also {
+            minigunStats = it
             weapon.isKeepBeamTargetWhileChargingDown = true
         }
 
         // -------------------- Update Damages/Add muzzle fx --------------------
-        weapon.beams?.forEachIndexed { index, beam ->
-            if (index % 2 == 0) { // energy beam
-                beam.damage.isForceHardFlux = true
-                beam.damage.type = DamageType.ENERGY
-                beam.damage.modifier.modifyMult("ScyMinigunVA", 2/3f) // 2/3 of half is 1/3 energy dps
-                // make energy beam invisible
-                beam.coreColor = Color(0,0,0,0)
-                beam.fringeColor = Color(0,0,0,0)
-            } else { // frag beam
-                beam.damage.modifier.modifyMult("ScyMinigunVA", 2f) // double of half is listed frag dps
-                // add flashes
-                if (!addedMuzzleFlashes){
-                    addedMuzzleFlashes = true
-                    SCY_muzzleFlashesPlugin.addMuzzle(weapon, 0f, Random.nextFloat() > 0.5f)
-                }
+        val beams = if (weapon.isFiring) weapon.beams else null
+        val hasBeams = !beams.isNullOrEmpty()
+        if (hasBeams) {
+            val beamList = beams!!
+            for (index in 0 until beamList.size) {
+                val beam = beamList[index]
+                if (index % 2 == 0) { // energy beam
+                    beam.damage.isForceHardFlux = true
+                    beam.damage.type = DamageType.ENERGY
+                    beam.damage.modifier.modifyMult("ScyMinigunVA", 2/3f) // 2/3 of half is 1/3 energy dps
+                    // make energy beam invisible
+                    beam.coreColor = TRANSPARENT
+                    beam.fringeColor = TRANSPARENT
+                } else { // frag beam
+                    beam.damage.modifier.modifyMult("ScyMinigunVA", 2f) // double of half is listed frag dps
+                    // add flashes
+                    if (!addedMuzzleFlashes){
+                        addedMuzzleFlashes = true
+                        SCY_muzzleFlashesPlugin.addMuzzle(weapon, 0f, Random.nextFloat() > 0.5f)
+                    }
 
-                randomizeTextureLengthAndSpawnSmoke(amount, beam, engine, weapon)
-                playImpactSounds(amount, beam)
-                spawnImpactSplinters(amount, beam, engine, weapon)
+                    randomizeTextureLengthAndSpawnSmoke(amount, beam, engine, weapon, stats)
+                    playImpactSounds(amount, beam, stats)
+                    spawnImpactSplinters(amount, beam, engine, weapon)
+                }
             }
-        }
-        if (weapon.beams?.isEmpty() != false){
+        } else {
             // remove flashes if no beam
             if (addedMuzzleFlashes){
                 addedMuzzleFlashes = false
@@ -99,23 +108,23 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
         // -------------------- Sync Charge and play sounds --------------------
         // Vanilla ChargeTracker handles smooth spin-down and resuming spin-up via real chargedown values;
         // MinigunBeamCutPatch cuts beams as soon as charge drops below 1f.
-        playSpinSounds(weapon)
+        playSpinSounds(weapon, hasBeams, stats)
 
         // -------------------- Spin Animations --------------------
-        if (weapon.slot.isHidden || (weapon.animation?.numFrames ?: 0) == 0) return
-        animateBarrelSpin(weapon, amount)
+        val anim = weapon.animation
+        if (weapon.slot.isHidden || anim == null || anim.numFrames == 0) return
+        animateBarrelSpin(anim, amount, stats)
 
     }
 
-    private fun playSpinSounds(weapon: WeaponAPI) {
+    private fun playSpinSounds(weapon: WeaponAPI, isFiringNow: Boolean, stats: MinigunStats) {
         currentChargeLevel = weapon.chargeLevel
-        val isFiringNow = !weapon.beams.isNullOrEmpty()
         val isSpinningUpOrActive = isFiringNow || currentChargeLevel > prevChargeLevel
 
         if (prevChargeLevel == 0f && currentChargeLevel > 0f) {
             Global.getSoundPlayer().playSound(
                 "SCY_minigun_spinUp",
-                minigunStats.pitch,
+                stats.pitch,
                 0.1f,
                 weapon.location,
                 weapon.ship.velocity
@@ -123,7 +132,7 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
         } else if (wasFiring && !isFiringNow && currentChargeLevel > 0f) {
             Global.getSoundPlayer().playSound(
                 "SCY_minigun_spinDown",
-                minigunStats.pitch,
+                stats.pitch,
                 0.1f,
                 weapon.location,
                 weapon.ship.velocity
@@ -137,7 +146,7 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
             Global.getSoundPlayer().playLoop(
                 "SCY_minigun_spin",
                 weapon,
-                minigunStats.pitch * Misc.interpolate(0.1f, 1f, currentChargeLevel),
+                stats.pitch * Misc.interpolate(0.1f, 1f, currentChargeLevel),
                 volume,
                 weapon.location,
                 weapon.ship.velocity
@@ -149,17 +158,19 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
     }
 
     private fun animateBarrelSpin(
-        weapon: WeaponAPI,
-        amount: Float
+        anim: com.fs.starfarer.api.AnimationAPI,
+        amount: Float,
+        stats: MinigunStats
     ) {
-        val currentTargetRPM = minigunStats.maxRPM * currentChargeLevel
+        val currentTargetRPM = stats.maxRPM * currentChargeLevel
 
         if (currentTargetRPM > 0f && currentChargeLevel > 0f) { // Ensure we have RPM and frames to animate
+            val numFrames = anim.numFrames
             val currentTargetRPS = currentTargetRPM / 60f
             // How many times the animation *asset* (which is 1/3 of a turn) should cycle per second
             val animationsCyclesPerSecond = currentTargetRPS * ANIMATIONS_PER_FULL_ROTATION
             // How many individual animation sprite frames should be displayed per second
-            val spriteFramesPerSecond = animationsCyclesPerSecond * weapon.animation.numFrames
+            val spriteFramesPerSecond = animationsCyclesPerSecond * numFrames
 
             // The delay between each sprite frame change
             // Add a small epsilon to spriteFramesPerSecond to prevent division by zero if it's extremely close to 0 but positive
@@ -172,38 +183,41 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
             // Use a while loop in case game FPS is very low and multiple animation frames need to advance
             while (animationTimer >= actualDelayBetweenSpriteFrames) {
                 animationTimer -= actualDelayBetweenSpriteFrames
-                currentSpriteFrame = (currentSpriteFrame + 1) % weapon.animation.numFrames
+                currentSpriteFrame = (currentSpriteFrame + 1) % numFrames
             }
         } else {
             // If RPM is zero (chargeLevel is zero), reset animation timer.
             // The animation will pause on the currentSpriteFrame.
             animationTimer = 0f
         }
-        weapon.animation.frame = currentSpriteFrame
+        anim.frame = currentSpriteFrame
     }
 
     private fun randomizeTextureLengthAndSpawnSmoke(
         amount: Float,
         fragBeam: BeamAPI,
         engine: CombatEngineAPI,
-        weapon: WeaponAPI
+        weapon: WeaponAPI,
+        stats: MinigunStats
     ) {
         // beam texture/smoke fx
         beamTextureTimer.advance(amount)
         if (beamTextureTimer.intervalElapsed()) {
             val vel = fragBeam.source.velocity
-            fragBeam.pixelsPerTexel = Random.nextInt(minigunStats.textureRandomnessRange).toFloat()
+            fragBeam.pixelsPerTexel = Random.nextInt(stats.textureRandomnessRange).toFloat()
 
             engine.addSmoothParticle(
                 fragBeam.from,
                 vel,
-                minigunStats.glowSize + Random.nextFloat(-15f, 15f),
+                stats.glowSize + Random.nextFloat(-15f, 15f),
                 0.5f,
                 0.05f,
-                Color(255, 50, 25, 128)
+                MUZZLE_GLOW_COLOR
             )
-            if (weapon.size in listOf(WeaponSize.MEDIUM, WeaponSize.LARGE)) {
-                val grey = Random.nextFloat(0.3f, 0.6f)
+            if (weapon.size == WeaponSize.MEDIUM || weapon.size == WeaponSize.LARGE) {
+                val greyInt = (Random.nextFloat(0.3f, 0.6f) * 255 + 0.5).toInt()
+                val alphaInt = (Random.nextFloat(0.02f, 0.08f) * 255 + 0.5).toInt()
+                val smokeColor = Color(greyInt, greyInt, greyInt, alphaInt)
                 if (Random.nextFloat() > 0.5f) {
                     engine.addSmoothParticle(
                         MathUtils.getRandomPointInCircle(fragBeam.from, 5f),
@@ -214,7 +228,7 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
                         Random.nextFloat(10f, 25f),
                         0.5f,
                         Random.nextFloat(1f, 5f),
-                        Color(grey, grey, grey, Random.nextFloat(0.02f, 0.08f))
+                        smokeColor
                     )
                 } else {
                     engine.addSmokeParticle(
@@ -226,11 +240,61 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
                         Random.nextFloat(10f, 25f),
                         0.5f,
                         Random.nextFloat(1f, 5f),
-                        Color(grey, grey, grey, Random.nextFloat(0.02f, 0.08f))
+                        smokeColor
                     )
                 }
             }
         }
+    }
+
+    private fun computePerpAngle(fragBeam: BeamAPI, target: CombatEntityAPI): Float {
+        // check shield first
+        if (target is ShipAPI && target.shield != null && target.shield.isWithinArc(fragBeam.to)) {
+            return VectorUtils.getAngle(target.shieldCenterEvenIfNoShield, fragBeam.to)
+        }
+        // if no shield or not hitting shield, check bounds
+        val (segment, pointOnSegment) = getNearestSegmentOnBounds(fragBeam.to, target)
+        // if no bounds, treat collisionRadius as circular hit
+        if (segment == null) return VectorUtils.getAngle(target.location, fragBeam.to)
+
+        // if there is a bounds, calculate and return the outward perpendicular angle
+        val segmentAngle = VectorUtils.getAngle(segment.p1, segment.p2)
+        val from = fragBeam.from
+
+        val outwardAngle1 = segmentAngle + 90f
+        val u1 = Misc.getUnitVectorAtDegreeAngle(outwardAngle1)
+        val dx1 = from.x - (pointOnSegment.x + u1.x * SPLINTER_HIT_OFFSET)
+        val dy1 = from.y - (pointOnSegment.y + u1.y * SPLINTER_HIT_OFFSET)
+        val point1DistanceSq = dx1 * dx1 + dy1 * dy1
+
+        val outwardAngle2 = segmentAngle - 90f
+        val u2 = Misc.getUnitVectorAtDegreeAngle(outwardAngle2)
+        val dx2 = from.x - (pointOnSegment.x + u2.x * SPLINTER_HIT_OFFSET)
+        val dy2 = from.y - (pointOnSegment.y + u2.y * SPLINTER_HIT_OFFSET)
+        val point2DistanceSq = dx2 * dx2 + dy2 * dy2
+
+        // The closer point to the beam's origin is the "outside" point
+        return if (point1DistanceSq < point2DistanceSq) outwardAngle1 else outwardAngle2
+    }
+
+    private fun spawnSplinter(
+        engine: CombatEngineAPI,
+        fragBeam: BeamAPI,
+        weapon: WeaponAPI,
+        target: CombatEntityAPI,
+        perpAngle: Float,
+        splinterID: String
+    ) {
+        val proj = engine.spawnProjectile(
+            fragBeam.source,
+            weapon,
+            splinterID,
+            MathUtils.getRandomPointInCircle(fragBeam.to, fragBeam.width / 2),
+            perpAngle + Random.nextFloat(-90, 90),
+            target.velocity
+        ) as DamagingProjectileAPI
+        // make sure the splinters don't do actual damage
+        proj.damage.modifier.modifyMult("ScyMinigunSplinter", 0f)
     }
 
     private fun spawnImpactSplinters(
@@ -241,82 +305,28 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
     ) {
         // splinters on impact, to fake damage vfx
         beamImpactSplinterTimer.advance(amount)
-        if (fragBeam.damageTarget != null && beamImpactSplinterTimer.intervalElapsed()) {
-
-            val (perpAngle, pointHit) = run {
-                val target = fragBeam.damageTarget
-
-                // It takes the center and base radius, and returns Pair(angle, hitPoint).
-                val calculateCircularHit: (center: Vector2f, baseRadius: Float) -> Pair<Float, Vector2f> =
-                    { center, baseRadius ->
-                        val angle = VectorUtils.getAngle(center, fragBeam.to)
-                        val effectiveRadius = baseRadius + SPLINTER_HIT_OFFSET
-                        val point = center + Misc.getUnitVectorAtDegreeAngle(angle).scale(effectiveRadius) as Vector2f
-                        Pair(angle, point)
-                    }
-                // check shield first
-                if (target is ShipAPI && target.shield != null && target.shield.isWithinArc(fragBeam.to)) {
-                    return@run calculateCircularHit(
-                        target.shieldCenterEvenIfNoShield,
-                        target.shieldRadiusEvenIfNoShield
-                    )
-                }
-                // if no shield or not hitting shield, check bounds
-                val (segment, pointOnSegment) = getNearestSegmentOnBounds(fragBeam.to, target)
-                // if no bounds, treat collisionRadius as circular hit
-                if (segment == null) return@run calculateCircularHit(target.location, target.collisionRadius)
-
-                // if there is a bounds, calculate and return the correct angle/points
-                val segmentAngle = VectorUtils.getAngle(segment.p1, segment.p2)
-
-                val outwardAngle1 = segmentAngle + 90f
-                val point1 = pointOnSegment + Misc.getUnitVectorAtDegreeAngle(outwardAngle1)
-                    .scale(SPLINTER_HIT_OFFSET) as Vector2f
-                val point1DistanceSq = MathUtils.getDistanceSquared(fragBeam.from, point1)
-
-                val outwardAngle2 = segmentAngle - 90f
-                val point2 = pointOnSegment + Misc.getUnitVectorAtDegreeAngle(outwardAngle2)
-                    .scale(SPLINTER_HIT_OFFSET) as Vector2f
-                val point2DistanceSq = MathUtils.getDistanceSquared(fragBeam.from, point2)
-
-                // The closer point to the beam's origin is the "outside" point
-                return@run if (point1DistanceSq < point2DistanceSq) Pair(outwardAngle1, point1)
-                else Pair(outwardAngle2, point2)
-            }
-
-            val spawnSplinter: (splinterID: String) -> Unit = { splinterID ->
-                (engine.spawnProjectile(
-                    fragBeam.source,
-                    weapon,
-                    splinterID,
-                    MathUtils.getRandomPointInCircle(fragBeam.to, fragBeam.width / 2),
-                    perpAngle + Random.nextFloat(-90, 90),
-                    fragBeam.damageTarget.velocity
-                ) as DamagingProjectileAPI).apply {
-                    // make sure the splinters don't do actual damage
-                    damage.modifier.modifyMult("ScyMinigunSplinter", 0f)
-                }
-            }
-
-            if (weapon.size == WeaponSize.SMALL) spawnSplinter("SCY_splinterS")
-            else spawnSplinter("SCY_splinterM")
-
+        val target = fragBeam.damageTarget
+        if (target != null && beamImpactSplinterTimer.intervalElapsed()) {
+            val perpAngle = computePerpAngle(fragBeam, target)
+            val splinterID = if (weapon.size == WeaponSize.SMALL) "SCY_splinterS" else "SCY_splinterM"
+            spawnSplinter(engine, fragBeam, weapon, target, perpAngle, splinterID)
         }
     }
 
     private fun playImpactSounds(
         amount: Float,
-        fragBeam: BeamAPI
+        fragBeam: BeamAPI,
+        stats: MinigunStats
     ) {
         // beam impact sounds, to fake lots of bullets
         beamImpactSoundTimer.advance(amount)
-        if (fragBeam.damageTarget != null && beamImpactSoundTimer.intervalElapsed()) {
-            val target = fragBeam.damageTarget
+        val target = fragBeam.damageTarget
+        if (target != null && beamImpactSoundTimer.intervalElapsed()) {
             // if hit shield, play shield sound
             if (target is ShipAPI && target.shield != null && target.shield.isWithinArc(fragBeam.to)) {
                 Global.getSoundPlayer().playSound(
                     "SCY_minigun_shieldHit",
-                    Random.nextFloat(0.8f, 1.2f) * minigunStats.pitch,
+                    Random.nextFloat(0.8f, 1.2f) * stats.pitch,
                     Random.nextFloat(0.3f, 0.4f),
                     fragBeam.to,
                     target.velocity
@@ -324,7 +334,7 @@ class MinigunEffect: EveryFrameWeaponEffectPlugin {
             } else {
                 Global.getSoundPlayer().playSound(
                     "SCY_minigun_hullHit",
-                    Random.nextFloat(0.8f, 1.2f) * minigunStats.pitch,
+                    Random.nextFloat(0.8f, 1.2f) * stats.pitch,
                     Random.nextFloat(0.3f, 0.4f),
                     fragBeam.to,
                     target.velocity

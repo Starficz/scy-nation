@@ -32,6 +32,11 @@ public class SCY_antimatter extends BaseIndustry {
   }
 
   @Override
+  public boolean canImproveToIncreaseProduction() {
+    return true;
+  }
+
+  @Override
   public boolean isAvailableToBuild() {
     return false;
   }

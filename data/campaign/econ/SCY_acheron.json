@@ -68,7 +68,7 @@
                 "meteor_impacts",
                 "ore_abundant",
                 "rare_ore_sparse",
-				"population_4"
+				"population_5"
 			],
 			"industries":[
 				["population"],
@@ -97,9 +97,10 @@
 				["spaceport"],
 				#["commerce"],
 				["SCY_greenhouses"],
-                ["lightindustry"],
+				["lightindustry"],
 				#["orbitalworks", "pristine_nanoforge"],
-				["orbitalworks", "corrupted_nanoforge"],
+				#["orbitalworks", "corrupted_nanoforge"],
+				["SCY_microAutofactory"],
 				["heavybatteries"],
 				["highcommand"],
 				["SCY_starfortress"],
@@ -116,7 +117,7 @@
                 "ore_sparse",
                 "no_atmosphere",
                 "tectonic_activity",
-				"population_4"
+				"population_5"
 			],
 			"industries":[
 				["population"],

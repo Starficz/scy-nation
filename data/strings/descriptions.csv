@@ -263,7 +263,7 @@ SCY_flak,WEAPON," The Small Flak was developed to work in tandem with more conve
 ,,,,,
 ,,,,,
 ,,,,,
-SCY_intercept,WEAPON," A fast tracking precision gun modified for point defense duties as well as fighter deterrence. The four-shot revolving magazine allow for some quick one-two punches combos against fighters or instant following shot against slippery missiles. The down time between them however makes this weapon ill-suited to defend against swarms of small missiles and other carpet-bombing runs. The required calibrations also make it difficult to mount compared to other Point-defense solutions.",Point Defense,, 
+SCY_intercept,WEAPON," A fast tracking precision gun modified for point defense duties as well as fighter deterrence. The three-shot revolving magazine allow for some quick one-two punches combos against fighters or instant following shot against slippery missiles. The down time between them however makes this weapon ill-suited to defend against swarms of small missiles and other carpet-bombing runs. The required calibrations also make it difficult to mount compared to other Point-defense solutions.",Point Defense,, 
 ,,,,,
 ,,,,,
 ,,,,,
@@ -451,7 +451,7 @@ SCY_khalkotauroiMain,WEAPON," The main armament of the Khalkotauroi-class cruise
 ,,,,,
 SCY_mrm,WEAPON," The Erymanthian Boar launcher fires twelve reliable medium range missiles equipped with a shield piecing high density tip. This allows for 360 degrees of coverage with a swarm of light missiles that would be wise to not ignore.",Assault,,
 SCY_mrm2,WEAPON," The Erymanthian Boar side launcher fires six reliable medium range missiles equipped with a shield piecing high density tip. This allows for 360 degrees of coverage with a swarm of light missiles that would be wise to not ignore.",Assault,,
-SCY_mrm3,WEAPON," The Orthrus side launcher fires three waves of five reliable medium range missiles equipped with a shield piecing high density tip. This allows for 360 degrees of coverage with a swarm of light missiles that would be wise to not ignore.",Assault,,
+SCY_mrm3,WEAPON," The Orthrus side launcher fires three waves of five reliable medium range missiles equipped with a shield piercing high density tip. This allows for 360 degrees of coverage with a swarm of light missiles that would be wise to not ignore.",Assault,,
 ,,,,,
 ,,,,,
 ,,,,,
@@ -536,7 +536,7 @@ SCY_tisiphone,SHIP," Tisiphone-class is the standard attack frigate in Scyan fle
 
  The schematics could be explained in a grossly oversimplified manner as a huge engine assembly with barely enough reaction mass to last a single battle, two medium weapon hardpoints directly attached to it, a decent flux capacitor array and a tiny bridge in front. To reduce the mass, the ship is merely protected by fighter grade armor plating, the cargo hold has been omitted as has the fuel cell storage, and the frame lacks any life support system: the crew has wear a space suit for the duration of the deployment.
 
- Furthermore, the keen observer will have noticed the complete absence of defensive turrets. Indeed point-defense is managed by an Anti-missile system specifically modified to fit the cramped hull. These tiny missiles are essentially directly attached to the exterior hull and are very efficient at intercepting other missiles, but utterly useless against fighters and suffer from a poor ammo capacity as well. Once depleted, the frigate can find itself in a very unfavorable position against missile equipped ships.
+ Furthermore, the keen observer will have noticed the complete absence of defensive turrets. Indeed point-defense is managed by an Anti-missile system specifically modified to fit the cramped hull. These tiny missiles are essentially directly attached to the exterior hull and are very efficient at intercepting other missiles, though they suffer from a poor ammo capacity. Once depleted, the frigate can find itself in a very unfavorable position against missile equipped ships.
 
  The only ""true"" defensive concession is the Dual Layer Shield system. Scyan technology concerning shielding never developed much beyond its civilian origin, with their emitters usually having high energy requirements and an abysmal damage absorption even with a narrow 90 degree protective arc. But when engaging a single target that arc could be somewhat safely reduced, raising the ""thickness"" of the shield, thus its efficiency, quite significantly. This allows the Tisiphone to reach its attack range while still having enough flux overhead to fire efficiently. 
 

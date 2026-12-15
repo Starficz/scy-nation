@@ -44,7 +44,49 @@ class ArmorSwitchStats : BaseShipSystemScript() {
     private val decalManager = DamageDecalManager()
     private var currentFrame = 0
 
+    private companion object {
+        private val DECAL_SHIFTS = intArrayOf(0, 2, 4, 6, 9, 11, 13, 16, 17, 18, 19)
+    }
+
+    private var cachedShip: ShipAPI? = null
+    private var cachedArmorModule: ShipAPI? = null
+    private var armorModuleDetached = false
+    private var lastAppliedEffectLevel = Float.NaN
+    private var lastAppliedId: String? = null
+
     private var combinedEffectLevel = 0f
+    private var lastWeaponAnimLevel = -1f
+    private var lastSlotSnappedUp: Boolean? = null
+    private var lastIsAIControlled: Boolean? = null
+
+    private fun resolveArmorModule(ship: ShipAPI): ShipAPI? {
+        if (cachedShip !== ship) {
+            cachedShip = ship
+            cachedArmorModule = null
+            armorModuleDetached = false
+            lastAppliedEffectLevel = Float.NaN
+            lastAppliedId = null
+        }
+        val cached = cachedArmorModule
+        if (cached != null) {
+            if (cached.parentStation === ship && cached.stationSlot != null) {
+                return cached
+            }
+            val modules = ship.childModulesCopy
+            val next = if (modules.isNotEmpty()) modules[0] else null
+            cachedArmorModule = next
+            if (next == null) armorModuleDetached = true
+            return next
+        }
+        if (armorModuleDetached || !ship.isShipWithModules) return null
+        val modules = ship.childModulesCopy
+        if (modules.isNotEmpty()) {
+            val mod = modules[0]
+            cachedArmorModule = mod
+            return mod
+        }
+        return null
+    }
 
     private fun initArcReflection(ship: ShipAPI) {
         if (fieldsInitialized) return
@@ -73,20 +115,25 @@ class ArmorSwitchStats : BaseShipSystemScript() {
     ) {
         val ship = stats?.entity as? ShipAPI ?: return
 
-        val armorModule = ship.childModulesCopy.firstOrNull()
-        if (!SCY_armorChild.isModuleAlive(armorModule)) {
+        val armorModule = resolveArmorModule(ship)
+        val armorAlive = SCY_armorChild.isModuleAlive(armorModule)
+        if (!armorAlive) {
             ship.system.forceState(ShipSystemAPI.SystemState.IDLE, 0f)
         }
 
         val speedIncrease = 40f * effectLevel
-        val lateralAccelPercentage = 150f * effectLevel
+        val lateralAccelPercentage = 100f * effectLevel
         val rotAccelPercentage = -50f * effectLevel
 
-        stats.maxSpeed.modifyFlat(id, speedIncrease)
-        stats.acceleration.modifyPercent(id, lateralAccelPercentage)
-        stats.deceleration.modifyPercent(id, lateralAccelPercentage)
-        stats.turnAcceleration.modifyPercent(id, rotAccelPercentage)
-        stats.maxTurnRate.modifyPercent(id, rotAccelPercentage)
+        if (effectLevel != lastAppliedEffectLevel || id != lastAppliedId) {
+            lastAppliedEffectLevel = effectLevel
+            lastAppliedId = id
+            stats.maxSpeed.modifyFlat(id, speedIncrease)
+            stats.acceleration.modifyPercent(id, lateralAccelPercentage)
+            stats.deceleration.modifyPercent(id, lateralAccelPercentage)
+            stats.turnAcceleration.modifyPercent(id, rotAccelPercentage)
+            stats.maxTurnRate.modifyPercent(id, rotAccelPercentage)
+        }
 
         val engine = Global.getCombatEngine()
 
@@ -101,24 +148,32 @@ class ArmorSwitchStats : BaseShipSystemScript() {
             }
         }
 
-        if (!engine.isPaused){
+        if (!engine.isPaused) {
             val delta = engine.elapsedInLastFrame / ship.system.chargeUpDur
 
-            combinedEffectLevel = if (ship.fluxTracker.isVenting) {
+            combinedEffectLevel = if (!armorAlive) {
+                0f
+            } else if (ship.fluxTracker.isVenting) {
                 (combinedEffectLevel + delta).coerceAtMost(1f)
             } else {
                 (combinedEffectLevel - delta).coerceAtLeast(0f)
             }
 
-            combinedEffectLevel = combinedEffectLevel.coerceAtLeast(effectLevel)
+            if (armorAlive) {
+                combinedEffectLevel = combinedEffectLevel.coerceAtLeast(effectLevel)
+            }
         }
 
+        // animation levels
+        val overlap = 0.2f
+        val weaponSlotAnimationLevel = if (armorAlive) {
+            (combinedEffectLevel / (0.5f + overlap / 2)).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
 
-        ship.childModulesCopy.firstOrNull()?.let{ armorModule ->
-            // animation levels
-            val overlap = 0.2f
-            val weaponSlotAnimationLevel = (combinedEffectLevel / (0.5f + overlap/2)).coerceIn(0f, 1f)
-            val armorAnimationLevel = ((combinedEffectLevel - (0.5f - overlap/2)) / (0.5f + overlap/2)).coerceIn(0f, 1f)
+        if (armorModule != null && armorAlive) {
+            val armorAnimationLevel = ((combinedEffectLevel - (0.5f - overlap / 2)) / (0.5f + overlap / 2)).coerceIn(0f, 1f)
 
             val frames = 11
 
@@ -154,16 +209,30 @@ class ArmorSwitchStats : BaseShipSystemScript() {
             // animate the module sprite
             if (currentFrame != animationFrame) {
                 armorModule.setSprite("orthrus_armor", "SCY_orthrus_armor_$animationFrame")
-                val shift = intArrayOf(0, 2, 4, 6, 9, 11, 13, 16, 17, 18, 19)
-                decalManager.update(armorModule, -shift[animationFrame].toFloat(), 0f)
+                decalManager.update(armorModule, -DECAL_SHIFTS[animationFrame].toFloat(), 0f)
                 currentFrame = animationFrame
             }
+        }
 
-            // limit/unlimit the arcs of the weapons
+        // Limit/unlimit the arcs of the weapons (runs even after armor detachment so arcs always restore).
+        // AimTracker smoothly interpolates physical turret rotation for all ships; for AI-controlled ships,
+        // slot angle/arc snap cleanly at 0.5 so vanilla broadside solver V never samples halfway transition arcs.
+        val isAIControlled = engine.playerShip !== ship || engine.isUIAutopilotOn
+        val snapUp = weaponSlotAnimationLevel >= 0.5f
+        val animChanged = weaponSlotAnimationLevel != lastWeaponAnimLevel
+        val slotChanged = if (isAIControlled) {
+            snapUp != lastSlotSnappedUp || lastIsAIControlled != true
+        } else {
+            animChanged || lastIsAIControlled != false
+        }
+
+        if (animChanged || slotChanged) {
             initArcReflection(ship)
 
-            ship.allWeapons.forEach { w ->
-                val target = targetStates[w.slot.id] ?: return@forEach
+            val weapons = ship.allWeapons
+            for (i in 0 until weapons.size) {
+                val w = weapons[i]
+                val target = targetStates[w.slot.id] ?: continue
 
                 val (baseAngle, baseArc) = baseSlots.getOrPut(w.slot.id) {
                     Pair(w.slot.angle, w.slot.arc)
@@ -174,14 +243,27 @@ class ArmorSwitchStats : BaseShipSystemScript() {
                 )
                 val currentArc = Misc.interpolate(baseArc, target.arc, weaponSlotAnimationLevel)
 
-                w.slot.angle = currentAngle
-                w.slot.arc = currentArc
+                if (slotChanged) {
+                    if (isAIControlled) {
+                        w.slot.angle = if (snapUp) target.angle else baseAngle
+                        w.slot.arc = if (snapUp) target.arc else baseArc
+                    } else {
+                        w.slot.angle = currentAngle
+                        w.slot.arc = currentArc
+                    }
+                }
 
-                w.invoke("getAimTracker")?.let { tracker ->
-                    aimTrackerAngleField?.let { tracker.set(it, currentAngle) }
-                    aimTrackerArcField?.let { tracker.set(it, currentArc) }
+                if (animChanged) {
+                    w.invoke("getAimTracker")?.let { tracker ->
+                        aimTrackerAngleField?.let { tracker.set(it, currentAngle) }
+                        aimTrackerArcField?.let { tracker.set(it, currentArc) }
+                    }
                 }
             }
+
+            lastWeaponAnimLevel = weaponSlotAnimationLevel
+            lastSlotSnappedUp = snapUp
+            lastIsAIControlled = isAIControlled
         }
     }
 }

@@ -8,9 +8,11 @@ import com.fs.starfarer.api.combat.CombatEngineAPI;
 import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.combat.WeaponAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
+import org.lazywizard.lazylib.FastTrig;
 import org.lazywizard.lazylib.MathUtils;
 import org.lwjgl.util.vector.Vector2f;
 
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -18,6 +20,48 @@ import java.util.WeakHashMap;
 public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
 
   private static final Map<WeaponAPI, muzzleData> MUZZLES = new WeakHashMap<>();
+
+  private static final String[] MINIGUN1_KEYS = buildKeys("SCY_minigun1_0", 7);
+  private static final String[] MINIGUN2_KEYS = buildKeys("SCY_minigun2_0", 7);
+  private static final String[] MINIGUN3_KEYS = buildKeys("SCY_minigun3_0", 7);
+  private static final String[] ORION_KEYS = buildKeys("SCY_orionM_0", 7);
+  private static final String[] RICOCHET_KEYS = buildKeys("SCY_ricochetM_0", 6);
+  private static final String[] TEB_KEYS = buildKeys("SCY_tebM_", 12);
+  private static final String[] KACC2_TM_KEYS = buildKeys("SCY_kacc2TM_", 12);
+  private static final String[] KACC2_HM_KEYS = buildKeys("SCY_kacc2HM_", 12);
+  private static final String[] KACC3_TM_KEYS = buildKeys("SCY_kacc3TM_", 15);
+  private static final String[] KACC3_HM_KEYS = buildKeys("SCY_kacc3HM_", 15);
+  private static final String[][] HEMOR2_KEYS = buildVariantKeys("SCY_hemor2M", 4, 6);
+  private static final String[][] HEMOR3_KEYS = buildVariantKeys("SCY_hemor3M", 4, 6);
+
+  private static String[] buildKeys(String prefix, int count) {
+    String[] keys = new String[count];
+    for (int i = 0; i < count; i++) {
+      keys[i] = prefix + i;
+    }
+    return keys;
+  }
+
+  private static String[][] buildVariantKeys(String prefix, int variants, int frames) {
+    String[][] keys = new String[variants][frames];
+    for (int v = 0; v < variants; v++) {
+      for (int f = 0; f < frames; f++) {
+        keys[v][f] = prefix + v + "_0" + f;
+      }
+    }
+    return keys;
+  }
+
+  private final Map<String, SpriteAPI> spriteCache = new HashMap<>();
+
+  private SpriteAPI getMuzzleSprite(String key) {
+    SpriteAPI sprite = spriteCache.get(key);
+    if (sprite == null) {
+      sprite = Global.getSettings().getSprite("muzzle", key);
+      spriteCache.put(key, sprite);
+    }
+    return sprite;
+  }
 
   // global animation tic
   private boolean animate = false;
@@ -67,16 +111,18 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
       sprite.setAdditiveBlend();
     }
     float aim = weapon.getCurrAngle();
-    Vector2f loc =
-        MathUtils.getPoint(weapon.getLocation(), offset, aim); // apply the offset to the sprite
+    Vector2f wLoc = weapon.getLocation();
+    double rad = Math.toRadians(aim);
+    float x = wLoc.x + offset * (float) FastTrig.cos(rad);
+    float y = wLoc.y + offset * (float) FastTrig.sin(rad);
     sprite.setAngle(aim - 90);
-    sprite.renderAtCenter(loc.x, loc.y);
+    sprite.renderAtCenter(x, y);
   }
 
   private static class muzzleData {
-    private final float TIME;
-    private final int FLIP;
-    private final boolean REMOVE;
+    private float TIME;
+    private int FLIP;
+    private boolean REMOVE;
 
     public muzzleData(float time, int flip, boolean remove) {
       this.TIME = time;
@@ -86,11 +132,15 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
   }
 
   public static void addMuzzle(WeaponAPI weapon, float time, boolean flip) {
-    int thisFlip = 1;
-    if (flip) {
-      thisFlip = -1;
+    int thisFlip = flip ? -1 : 1;
+    muzzleData existing = MUZZLES.get(weapon);
+    if (existing != null) {
+      existing.TIME = time;
+      existing.FLIP = thisFlip;
+      existing.REMOVE = false;
+    } else {
+      MUZZLES.put(weapon, new muzzleData(time, thisFlip, false));
     }
-    MUZZLES.put(weapon, new muzzleData(time, thisFlip, false));
   }
 
   public static void removeMuzzle(WeaponAPI weapon) {
@@ -101,6 +151,7 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
   public void init(CombatEngineAPI engine) {
     // reinitialize the map
     MUZZLES.clear();
+    spriteCache.clear();
   }
 
   public static void cleanSlate() {
@@ -134,9 +185,11 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
       }
 
       // dig through the MEMBERS
-      for (Iterator<WeaponAPI> iter = MUZZLES.keySet().iterator(); iter.hasNext(); ) {
-        WeaponAPI entry = iter.next();
-        muzzleData data = MUZZLES.get(entry);
+      for (Iterator<Map.Entry<WeaponAPI, muzzleData>> iter = MUZZLES.entrySet().iterator();
+          iter.hasNext(); ) {
+        Map.Entry<WeaponAPI, muzzleData> mapEntry = iter.next();
+        WeaponAPI entry = mapEntry.getKey();
+        muzzleData data = mapEntry.getValue();
 
         if (data.REMOVE) {
           iter.remove();
@@ -185,18 +238,20 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
                 // call the render
                 float minigun1Height = 54;
                 float minigun1Width = 21;
-                String minigun1Sprite = "SCY_minigun1_0";
+                int idx = (int) frame;
                 render(
                     entry,
-                    Global.getSettings().getSprite("muzzle", (minigun1Sprite + (int) frame)),
+                    getMuzzleSprite(
+                        idx < MINIGUN1_KEYS.length ? MINIGUN1_KEYS[idx] : "SCY_minigun1_0" + idx),
                     minigun1Width * flip, // can be flipped randomly
-                        minigun1Height,
+                    minigun1Height,
                     minigun1Offset,
                     true);
               }
 
-              // update the entry
-              MUZZLES.put(entry, new muzzleData((int) frame, flip, false));
+              // update the entry in-place
+              data.TIME = (int) frame;
+              data.FLIP = flip;
               break;
 
             case MINIGUN_II_ID:
@@ -224,17 +279,19 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
               if (frame >= 1) {
                 float minigun2Height = 70;
                 float minigun2Width = 22;
-                String minigun2Sprite = "SCY_minigun2_0";
+                int idx = (int) frame;
                 render(
                     entry,
-                    Global.getSettings().getSprite("muzzle", (minigun2Sprite + (int) frame)),
+                    getMuzzleSprite(
+                        idx < MINIGUN2_KEYS.length ? MINIGUN2_KEYS[idx] : "SCY_minigun2_0" + idx),
                     minigun2Width * flip,
-                        minigun2Height,
+                    minigun2Height,
                     minigun2Offset,
                     true);
               }
 
-              MUZZLES.put(entry, new muzzleData((int) frame, flip, false));
+              data.TIME = (int) frame;
+              data.FLIP = flip;
               break;
 
             case MINIGUN_III_ID:
@@ -262,17 +319,19 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
               if (frame >= 1) {
                 float minigun3Height = 75;
                 float minigun3Width = 35;
-                String minigun3Sprite = "SCY_minigun3_0";
+                int idx = (int) frame;
                 render(
                     entry,
-                    Global.getSettings().getSprite("muzzle", (minigun3Sprite + (int) frame)),
+                    getMuzzleSprite(
+                        idx < MINIGUN3_KEYS.length ? MINIGUN3_KEYS[idx] : "SCY_minigun3_0" + idx),
                     minigun3Width * flip,
-                        minigun3Height,
+                    minigun3Height,
                     minigun3Offset,
                     true);
               }
 
-              MUZZLES.put(entry, new muzzleData((int) frame, flip, false));
+              data.TIME = (int) frame;
+              data.FLIP = flip;
               break;
 
             case ORION_ID:
@@ -297,16 +356,19 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
 
                 float orionHeight = 86;
                 float orionWidth = 101;
-                String orionSprite = "SCY_orionM_0";
                 render(
                     entry,
-                    Global.getSettings().getSprite("muzzle", (orionSprite + (int) orionFrame)),
-                        orionWidth,
-                        orionHeight,
+                    getMuzzleSprite(
+                        orionFrame < ORION_KEYS.length
+                            ? ORION_KEYS[orionFrame]
+                            : "SCY_orionM_0" + orionFrame),
+                    orionWidth,
+                    orionHeight,
                     orionOffset,
                     true);
 
-                MUZZLES.put(entry, new muzzleData(frame, flip, false));
+                data.TIME = frame;
+                data.FLIP = flip;
                 break;
               }
 
@@ -330,17 +392,19 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
 
                 float ricochetHeight = 36;
                 float ricochetWidth = 67;
-                String ricochetSprite = "SCY_ricochetM_0";
                 render(
                     entry,
-                    Global.getSettings()
-                        .getSprite("muzzle", (ricochetSprite + (int) ricochetFrame)),
-                        ricochetWidth,
-                        ricochetHeight,
+                    getMuzzleSprite(
+                        ricochetFrame < RICOCHET_KEYS.length
+                            ? RICOCHET_KEYS[ricochetFrame]
+                            : "SCY_ricochetM_0" + ricochetFrame),
+                    ricochetWidth,
+                    ricochetHeight,
                     ricochetOffset,
                     true);
 
-                MUZZLES.put(entry, new muzzleData(frame, flip, false));
+                data.TIME = frame;
+                data.FLIP = flip;
                 break;
               }
 
@@ -364,27 +428,24 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
 
                 float hemor3Height = 80;
                 float hemor3Width = 85;
-                String hemor3Sprite = "SCY_hemor3M";
+                int absFlip = Math.abs(flip);
+                String key =
+                    (absFlip < HEMOR3_KEYS.length && hemor3Frame < HEMOR3_KEYS[absFlip].length)
+                        ? HEMOR3_KEYS[absFlip][hemor3Frame]
+                        : ("SCY_hemor3M" + absFlip + "_0" + hemor3Frame);
                 render(
                     entry,
-                    Global.getSettings()
-                        .getSprite(
-                            "muzzle",
-                            (hemor3Sprite
-                                + (int) Math.abs(flip)
-                                + "_0"
-                                + (int)
-                                    hemor3Frame)), // this muzzle can have 3 different animation
-                                                   // chosen by the absolute value of the FLIP entry
+                    getMuzzleSprite(key), // this muzzle can have 3 different animation
+                    // chosen by the absolute value of the FLIP entry
                     hemor3Width
                         * ((float) flip
-                            / Math.abs(
-                                flip)), // normalize the FLIP entry from the animation selection
-                        hemor3Height,
+                            / absFlip), // normalize the FLIP entry from the animation selection
+                    hemor3Height,
                     hemor3Offset,
                     true);
 
-                MUZZLES.put(entry, new muzzleData(frame, flip, false));
+                data.TIME = frame;
+                data.FLIP = flip;
                 break;
               }
 
@@ -408,19 +469,21 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
 
                 float hemor2Height = 50;
                 float hemor2Width = 44;
-                String hemor2Sprite = "SCY_hemor2M";
+                int absFlip = Math.abs(flip);
+                String key =
+                    (absFlip < HEMOR2_KEYS.length && hemor2Frame < HEMOR2_KEYS[absFlip].length)
+                        ? HEMOR2_KEYS[absFlip][hemor2Frame]
+                        : ("SCY_hemor2M" + absFlip + "_0" + hemor2Frame);
                 render(
                     entry,
-                    Global.getSettings()
-                        .getSprite(
-                            "muzzle",
-                            (hemor2Sprite + (int) Math.abs(flip) + "_0" + (int) hemor2Frame)),
-                    hemor2Width * ((float) flip / Math.abs(flip)),
-                        hemor2Height,
+                    getMuzzleSprite(key),
+                    hemor2Width * ((float) flip / absFlip),
+                    hemor2Height,
                     hemor2Offset,
                     true);
 
-                MUZZLES.put(entry, new muzzleData(frame, flip, false));
+                data.TIME = frame;
+                data.FLIP = flip;
                 break;
               }
 
@@ -438,28 +501,29 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
 
               } else {
                 float kacc3Offset;
-                String type = "TM_";
-                if (entry.getSlot().isHardpoint()) {
-                  float kacc3HOffset = 22;
-                  kacc3Offset = kacc3HOffset;
-                  type = "HM_";
+                boolean isHardpoint = entry.getSlot().isHardpoint();
+                if (isHardpoint) {
+                  kacc3Offset = 22;
                 } else {
-                  float kacc3TOffset = 16;
-                  kacc3Offset = kacc3TOffset;
+                  kacc3Offset = 16;
                 }
                 float kacc3Height = 79;
                 float kacc3Width = 57;
-                String kacc3Sprite = "SCY_kacc3";
+                String[] keys = isHardpoint ? KACC3_HM_KEYS : KACC3_TM_KEYS;
+                String key =
+                    kacc3Frame < keys.length
+                        ? keys[kacc3Frame]
+                        : ("SCY_kacc3" + (isHardpoint ? "HM_" : "TM_") + kacc3Frame);
                 render(
                     entry,
-                    Global.getSettings()
-                        .getSprite("muzzle", (kacc3Sprite + type + (int) kacc3Frame)),
+                    getMuzzleSprite(key),
                     kacc3Width * ((float) flip / Math.abs(flip)),
-                        kacc3Height,
+                    kacc3Height,
                     kacc3Offset,
                     true);
 
-                MUZZLES.put(entry, new muzzleData(frame, flip, false));
+                data.TIME = frame;
+                data.FLIP = flip;
                 break;
               }
 
@@ -477,28 +541,29 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
 
               } else {
                 float kacc2Offset;
-                String type = "TM_";
-                if (entry.getSlot().isHardpoint()) {
-                  float kacc2HOffset = 14.5f;
-                  kacc2Offset = kacc2HOffset;
-                  type = "HM_";
+                boolean isHardpoint = entry.getSlot().isHardpoint();
+                if (isHardpoint) {
+                  kacc2Offset = 14.5f;
                 } else {
-                  float kacc2TOffset = 12.5f;
-                  kacc2Offset = kacc2TOffset;
+                  kacc2Offset = 12.5f;
                 }
                 float kacc2Height = 68;
                 float kacc2Width = 43;
-                String kacc2Sprite = "SCY_kacc2";
+                String[] keys = isHardpoint ? KACC2_HM_KEYS : KACC2_TM_KEYS;
+                String key =
+                    kacc2Frame < keys.length
+                        ? keys[kacc2Frame]
+                        : ("SCY_kacc2" + (isHardpoint ? "HM_" : "TM_") + kacc2Frame);
                 render(
                     entry,
-                    Global.getSettings()
-                        .getSprite("muzzle", (kacc2Sprite + type + (int) kacc2Frame)),
+                    getMuzzleSprite(key),
                     kacc2Width * ((float) flip / Math.abs(flip)),
-                        kacc2Height,
+                    kacc2Height,
                     kacc2Offset,
                     true);
 
-                MUZZLES.put(entry, new muzzleData(frame, flip, false));
+                data.TIME = frame;
+                data.FLIP = flip;
                 break;
               }
             case TEB_ID:
@@ -521,16 +586,17 @@ public class SCY_muzzleFlashesPlugin extends BaseEveryFrameCombatPlugin {
 
                 float tebHeight = 77;
                 float tebWidth = 39;
-                String tebSprite = "SCY_tebM_";
                 render(
                     entry,
-                    Global.getSettings().getSprite("muzzle", (tebSprite + (int) tebFrame)),
-                        tebWidth,
-                        tebHeight,
+                    getMuzzleSprite(
+                        tebFrame < TEB_KEYS.length ? TEB_KEYS[tebFrame] : "SCY_tebM_" + tebFrame),
+                    tebWidth,
+                    tebHeight,
                     tebOffset,
                     true);
 
-                MUZZLES.put(entry, new muzzleData(frame, flip, false));
+                data.TIME = frame;
+                data.FLIP = flip;
                 break;
               }
           }

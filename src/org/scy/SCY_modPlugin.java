@@ -7,13 +7,16 @@ import com.fs.starfarer.api.campaign.BaseCampaignEventListener;
 import com.fs.starfarer.api.campaign.BattleAPI;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
 import com.fs.starfarer.api.campaign.CampaignPlugin;
+import com.fs.starfarer.api.campaign.RepLevel;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.characters.FullName;
 import com.fs.starfarer.api.characters.PersonAPI;
+import com.fs.starfarer.api.combat.AutofireAIPlugin;
 import com.fs.starfarer.api.combat.EngagementResultAPI;
 import com.fs.starfarer.api.combat.MissileAIPlugin;
 import com.fs.starfarer.api.combat.MissileAPI;
 import com.fs.starfarer.api.combat.ShipAPI;
+import com.fs.starfarer.api.combat.WeaponAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Ranks;
 import com.fs.starfarer.api.impl.campaign.ids.Skills;
 import exerelin.campaign.SectorManager;
@@ -21,6 +24,7 @@ import org.dark.shaders.light.LightData;
 import org.dark.shaders.util.ShaderLib;
 import org.dark.shaders.util.TextureData;
 import org.magiclib.util.MagicCampaign;
+import org.scy.campaign.econ.SCY_industries;
 import org.scy.plugins.SCY_muzzleFlashesPlugin;
 import org.scy.plugins.SCY_projectilesEffectPlugin;
 import org.scy.weapons.ai.*;
@@ -31,6 +35,9 @@ import org.scy.world.SCY_gen;
 
 public class SCY_modPlugin extends BaseModPlugin {
 
+    public static final String antiMissilePad_ID = "SCY_anti2";
+    public static final String antiMissileAux_ID = "SCY_anti1";
+    public static final String interceptGun_ID = "SCY_intercept";
     public static final String antiMissile_ID = "SCY_antiS";
     public static final String swarmer_ID = "SCY_swarmS";
     public static final String kinetic_ID = "SCY_mrmS";
@@ -64,7 +71,7 @@ public class SCY_modPlugin extends BaseModPlugin {
                     new SCY_swarmerAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
             case coasting_ID -> new PluginPick<>(
                     new SCY_coastingMissileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
-            case laser_ID, bomberTorpedo_ID -> new PluginPick<>(
+            case bomberTorpedo_ID -> new PluginPick<>(
                     new SCY_laserTorpedoAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
             case cluster_ID -> new PluginPick<>(
                     new SCY_clusterTorpedoAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
@@ -74,6 +81,18 @@ public class SCY_modPlugin extends BaseModPlugin {
                     new SCY_phaseTorpedoAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
             case kinetic_ID -> new PluginPick<>(
                     new SCY_kineticMissileAI(missile, launchingShip), CampaignPlugin.PickPriority.MOD_SPECIFIC);
+            default -> null;
+        };
+    }
+
+    @Override
+    public PluginPick<AutofireAIPlugin> pickWeaponAutofireAI(WeaponAPI weapon) {
+        if (weapon == null) return null;
+        return switch (weapon.getId()) {
+            case antiMissilePad_ID, antiMissileAux_ID -> new PluginPick<>(
+                    new SCY_antiMissileAutofireAI(weapon), CampaignPlugin.PickPriority.MOD_SPECIFIC);
+            case interceptGun_ID -> new PluginPick<>(
+                    new SCY_interceptAutofireAI(weapon), CampaignPlugin.PickPriority.MOD_SPECIFIC);
             default -> null;
         };
     }
@@ -111,10 +130,17 @@ public class SCY_modPlugin extends BaseModPlugin {
 
     @Override
     public void onNewGameAfterEconomyLoad() {
-        // special admins
+        setupElyseeAndHyperspace();
+        Global.getSector().getMemoryWithoutUpdate().set(MEMKEY_VERSION, 1.80);
+    }
+
+    protected void setupElyseeAndHyperspace() {
         MarketAPI market = Global.getSector().getEconomy().getMarket("TAR_elysee");
         if (market != null) {
-            if (!market.getAdmin().getName().getLast().equals("Railey")) {
+            PersonAPI existingAdmin = market.getAdmin();
+            if (existingAdmin == null
+                    || existingAdmin.getName() == null
+                    || !"Railey".equals(existingAdmin.getName().getLast())) {
                 PersonAPI person = Global.getFactory().createPerson();
                 person.setFaction("SCY");
                 person.setGender(FullName.Gender.FEMALE);
@@ -138,11 +164,22 @@ public class SCY_modPlugin extends BaseModPlugin {
             }
 
             // move the home system to its proper location after the proc gen added its systems
-            market.getStarSystem().getLocation().set(8000f, -19500f);
-            MagicCampaign.hyperspaceCleanup(market.getStarSystem());
+            if (market.getStarSystem() != null) {
+                market.getStarSystem().getLocation().set(8000f, -19500f);
+                MagicCampaign.hyperspaceCleanup(market.getStarSystem());
+            }
         }
+    }
 
-        Global.getSector().getMemoryWithoutUpdate().set(MEMKEY_VERSION, 1.80);
+    private static void syncIncomUnlock() {
+        if (Global.getSector().getPlayerFaction().knowsIndustry(SCY_industries.INCOM)) return;
+        if (Global.getSector().getFaction("SCY") == null) return;
+        if (Global.getSector()
+                .getPlayerFaction()
+                .getRelationshipLevel("SCY")
+                .isAtWorst(RepLevel.WELCOMING)) {
+            Global.getSector().getPlayerFaction().addKnownIndustry(SCY_industries.INCOM);
+        }
     }
 
     ////////////////////////////////////////
@@ -169,6 +206,7 @@ public class SCY_modPlugin extends BaseModPlugin {
                 || ((Double) Global.getSector().getMemoryWithoutUpdate().get(MEMKEY_VERSION)) < 1.80) {
             Global.getSector().getMemoryWithoutUpdate().set(MEMKEY_VERSION, 1.80);
         }
+        syncIncomUnlock();
     }
 
     protected void addToOngoingGame() {
@@ -180,6 +218,7 @@ public class SCY_modPlugin extends BaseModPlugin {
             MarketHelpers.generateMarketsFromEconJson("SCY_acheron");
             MarketHelpers.generateMarketsFromEconJson("SCY_askonia");
             MarketHelpers.generateMarketsFromEconJson("SCY_tyle");
+            setupElyseeAndHyperspace();
         }
     }
 
@@ -188,6 +227,13 @@ public class SCY_modPlugin extends BaseModPlugin {
 
         public ReportPlayerEngagementCampaignEventListener() {
             super(false);
+        }
+
+        @Override
+        public void reportPlayerReputationChange(String faction, float delta) {
+            if ("SCY".equals(faction)) {
+                syncIncomUnlock();
+            }
         }
 
         @Override

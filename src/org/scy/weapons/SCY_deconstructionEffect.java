@@ -13,7 +13,7 @@ import java.awt.*;
 
 public class SCY_deconstructionEffect implements BeamEffectPlugin {
 
-  private final IntervalUtil damageInterval = new IntervalUtil(0.05f, 0.2f);
+  private final IntervalUtil damageInterval = new IntervalUtil(0.2f, 0.2f);
   private float width = 5;
 
   @Override
@@ -50,7 +50,9 @@ public class SCY_deconstructionEffect implements BeamEffectPlugin {
           && beam.getDamageTarget() != null
           && beam.getDamageTarget() instanceof ShipAPI) {
         ShipAPI target = (ShipAPI) beam.getDamageTarget();
-        if (target.getShield() == null || !target.getShield().isWithinArc(beam.getTo())) {
+        if (target.getShield() == null
+            || target.getShield().isOff()
+            || !target.getShield().isWithinArc(beam.getTo())) {
 
           float HP = target.getHitpoints();
           if (HP > target.getMaxHitpoints() / 10) {

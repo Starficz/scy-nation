@@ -1,5 +1,6 @@
 package org.scy.campaign.econ.industries;
 
+import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import com.fs.starfarer.api.impl.campaign.econ.impl.BaseIndustry;
 import com.fs.starfarer.api.impl.campaign.ids.Commodities;
@@ -7,15 +8,15 @@ import com.fs.starfarer.api.impl.campaign.ids.Industries;
 import com.fs.starfarer.api.impl.campaign.ids.MemFlags;
 import com.fs.starfarer.api.util.Misc;
 
-// import com.fs.starfarer.api.util.Pair;
-
 public class SCY_shipDealer extends BaseIndustry {
+
+  private static final String SUBMARKET_ID = "SCY_amityDealer";
+  protected transient SubmarketAPI saved = null;
 
   @Override
   public void apply() {
-
     super.apply(true);
-    market.addSubmarket("SCY_amityDealer");
+
     int size = market.getSize();
 
     demand(Commodities.CREW, size - 1);
@@ -23,35 +24,22 @@ public class SCY_shipDealer extends BaseIndustry {
     demand(Commodities.FUEL, size - 1);
     demand(Commodities.SHIPS, size - 3);
 
-    if (!isFunctional()) {
+    if (isFunctional()) {
+      if (market.getSubmarket(SUBMARKET_ID) == null) {
+        if (saved != null) {
+          market.addSubmarket(saved);
+        } else {
+          market.addSubmarket(SUBMARKET_ID);
+        }
+      }
+    } else {
       supply.clear();
+      SubmarketAPI existing = market.getSubmarket(SUBMARKET_ID);
+      if (existing != null) {
+        saved = existing;
+        market.removeSubmarket(SUBMARKET_ID);
+      }
     }
-
-    //        //Shortage
-    //        Pair<String, Integer> deficit = getMaxDeficit(Commodities.CREW, Commodities.SUPPLIES,
-    // Commodities.FUEL);
-    //        int maxDeficit = size - 3; // to allow *some* production so economy doesn't get into
-    // an unrecoverable state
-    //        if (deficit.two > maxDeficit) deficit.two = maxDeficit;
-    //        applyDeficitToProduction(2, deficit, Commodities.SHIPS);
-
-    // Quality boost
-    //        market.getStats().getDynamic().getMod(Stats.PRODUCTION_QUALITY_MOD).modifyFlat(
-    //                id,
-    //                0.3f,
-    //                "Used Ship Seller"
-    //        );
-    //        float stability = market.getPrevStability();
-    //        if (stability < 5) {
-    //            float stabilityMod = (stability - 5f) / 5f;
-    //            stabilityMod *= 0.5f;
-    //
-    // //market.getStats().getDynamic().getMod(Stats.PRODUCTION_QUALITY_MOD).modifyFlat(getModId(0),
-    // stabilityMod, "Low stability at production source");
-    //
-    // market.getStats().getDynamic().getMod(Stats.PRODUCTION_QUALITY_MOD).modifyFlat(getModId(0),
-    // stabilityMod, getNameForModifier() + " - low stability");
-    //        }
 
     // Military Market
     boolean militaryBase = getSpec().hasTag(Industries.TAG_MILITARY);
@@ -65,6 +53,11 @@ public class SCY_shipDealer extends BaseIndustry {
   @Override
   public void unapply() {
     super.unapply();
+    SubmarketAPI existing = market.getSubmarket(SUBMARKET_ID);
+    if (existing != null) {
+      saved = existing;
+      market.removeSubmarket(SUBMARKET_ID);
+    }
   }
 
   @Override

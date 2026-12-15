@@ -241,7 +241,9 @@ public class MarketHelpers {
     public static void updateStationIfNeeded(MarketAPI market, Industry curr, String goalIndID) {
         if (curr == null) return;
 
-        String currIndId = (getStationIndustry(market).getId());
+        Industry stationInd = getStationIndustry(market);
+        if (stationInd == null) return;
+        String currIndId = stationInd.getId();
 
         if (currIndId.equals(goalIndID)) return;
 
@@ -372,15 +374,24 @@ public class MarketHelpers {
         newMarket.setPrimaryEntity(primaryEntity);
         newMarket.getTariff().modifyFlat("generator", tariff);
 
-        submarkets =
-                submarkets != null
-                        ? submarkets
-                        : new ArrayList<>(
-                        Arrays.asList(
-                                Submarkets.SUBMARKET_STORAGE,
-                                Submarkets.GENERIC_MILITARY,
-                                Submarkets.SUBMARKET_BLACK,
-                                Submarkets.SUBMARKET_OPEN));
+        if (submarkets == null) {
+            boolean hasMilitary = false;
+            for (IndustryData ind : industries) {
+                if (Industries.MILITARYBASE.equals(ind.industryId)
+                        || Industries.HIGHCOMMAND.equals(ind.industryId)) {
+                    hasMilitary = true;
+                    break;
+                }
+            }
+            submarkets = new ArrayList<>(
+                    Arrays.asList(
+                            Submarkets.SUBMARKET_STORAGE,
+                            Submarkets.SUBMARKET_BLACK,
+                            Submarkets.SUBMARKET_OPEN));
+            if (hasMilitary) {
+                submarkets.add(Submarkets.GENERIC_MILITARY);
+            }
+        }
 
         for (String market : submarkets) {
             newMarket.addSubmarket(market);
@@ -441,7 +452,7 @@ public class MarketHelpers {
                 } else {
                     this.aiCoreId = secondId;
                 }
-            } else {
+            } else if (secondId != null) {
                 if (Global.getSettings().getSpecialItemSpec(secondId) != null) {
                     this.specialItemId = secondId;
                     this.aiCoreId = thirdId;

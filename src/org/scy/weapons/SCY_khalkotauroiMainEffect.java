@@ -10,10 +10,21 @@ import org.scy.hullmods.SCY_armorChild;
 import org.magiclib.util.MagicUI;
 
 import java.awt.*;
+import java.util.List;
 
 import static org.scy.SCY_txt.txt;
 
 public class SCY_khalkotauroiMainEffect implements EveryFrameWeaponEffectPlugin {
+
+  private static final Color[] HEAT_COLORS = new Color[256];
+
+  static {
+    for (int i = 0; i < 256; i++) {
+      HEAT_COLORS[i] = new Color(255, i, i, i);
+    }
+  }
+
+  private static String khalkUIText;
 
   private ShipAPI SHIP;
   private WeaponAPI HEAT;
@@ -69,8 +80,9 @@ public class SCY_khalkotauroiMainEffect implements EveryFrameWeaponEffectPlugin 
 
         // modules for UI
         modules = 0;
-        for (ShipAPI s : SHIP.getChildModulesCopy()) {
-          if (SCY_armorChild.isModuleAlive(s)) {
+        List<ShipAPI> children = SHIP.getChildModulesCopy();
+        for (int i = 0, size = children.size(); i < size; i++) {
+          if (SCY_armorChild.isModuleAlive(children.get(i))) {
             modules++;
           }
         }
@@ -82,8 +94,8 @@ public class SCY_khalkotauroiMainEffect implements EveryFrameWeaponEffectPlugin 
           return;
         }
 
-          float direction = 1;
-          if (newCharge >= charge && weapon.isFiring()) {
+        float direction = 1;
+        if (newCharge >= charge && weapon.isFiring()) {
           direction = 0.02f;
         } else {
           direction = -0.005f;
@@ -93,13 +105,17 @@ public class SCY_khalkotauroiMainEffect implements EveryFrameWeaponEffectPlugin 
         heat = Math.min(1, Math.max(0, heat + direction));
 
         HEAT.getAnimation().setFrame(1);
-        HEAT.getSprite().setColor(new Color(1, heat, heat, heat));
+        int heatByte = (int) (heat * 255 + 0.5);
+        HEAT.getSprite().setColor(HEAT_COLORS[heatByte]);
       }
     }
   }
 
-  private void UIElement(Float level) {
+  private void UIElement(float level) {
+    if (khalkUIText == null) {
+      khalkUIText = txt("wpn_khalkUI");
+    }
     MagicUI.drawInterfaceStatusBar(
-        SHIP, level / 6, null, null, level, txt("wpn_khalkUI"), Math.round(100 * level / 6));
+        SHIP, level / 6, null, null, level, khalkUIText, Math.round(100 * level / 6));
   }
 }

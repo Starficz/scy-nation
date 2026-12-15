@@ -16,7 +16,14 @@ class EngineJumpstart(ship: ShipAPI?) : MagicSubsystem(ship) {
     override fun getFluxCostPercentOnActivation(): Float { return 0.1f }
 
     override fun shouldActivateAI(amount: Float): Boolean {
-        return ship.engineController.shipEngines.all { it.isDisabled || it.isSystemActivated }
+        val ec = ship.engineController
+        if (!ec.isFlamedOut && !ec.isFlamingOut) return false
+        val engines = ec.shipEngines
+        for (i in 0 until engines.size) {
+            val e = engines[i]
+            if (!e.isDisabled && !e.isSystemActivated) return false
+        }
+        return true
     }
 
     override fun canActivate(): Boolean {

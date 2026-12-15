@@ -79,8 +79,6 @@ public class SCY_gen implements SectorGeneratorPlugin {
     scy.setRelationship("the_deserter", RepLevel.HOSTILE);
     scy.setRelationship("blade_breakers", RepLevel.HOSTILE);
 
-    scy.setRelationship("the_deserter", RepLevel.HOSTILE);
-
     scy.setRelationship("crystanite", RepLevel.VENGEFUL);
     scy.setRelationship("new_galactic_order", RepLevel.VENGEFUL);
     scy.setRelationship("explorer_society", RepLevel.VENGEFUL);

@@ -30,7 +30,7 @@ public class SCY_acheron implements SectorGeneratorPlugin {
     //        ProcgenUsedNames.notifyUsed("Acheron");
     system.setBackgroundTextureFilename("graphics/SCY/backgrounds/SCY_acheron.jpg");
     system.setOptionalUniqueId("SCY_acheron");
-    ProcgenUsedNames.isUsed("Acheron");
+    ProcgenUsedNames.notifyUsed("Acheron");
 
     // create the star and generate the hyperspace anchor for this system
     PlanetAPI acheron_star =

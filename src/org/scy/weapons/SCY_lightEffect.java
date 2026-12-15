@@ -10,7 +10,9 @@ import java.awt.*;
 
 public class SCY_lightEffect implements EveryFrameWeaponEffectPlugin {
 
-  private Integer lightOn = 0;
+  private static final Color TRANSPARENT = new Color(0, 0, 0, 0);
+
+  private int lightOn = 0;
   private final IntervalUtil timer = new IntervalUtil(0.75f, 1.25f);
 
   @Override
@@ -23,7 +25,7 @@ public class SCY_lightEffect implements EveryFrameWeaponEffectPlugin {
     timer.advance(amount);
     if (timer.intervalElapsed()) {
       if (!weapon.getShip().isAlive()) {
-        weapon.getSprite().setColor(new Color(0, 0, 0, 0));
+        weapon.getSprite().setColor(TRANSPARENT);
         lightOn++;
       }
     }

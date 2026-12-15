@@ -13,18 +13,30 @@ import org.magiclib.util.MagicRender;
 import org.scy.hullmods.SCY_armorChild;
 
 import java.awt.*;
-import java.util.Iterator;
 import java.util.List;
 
 public class SCY_khalkotauroiBeamEffect implements BeamEffectPlugin {
 
-  private final Logger log = Global.getLogger(SCY_khalkotauroiBeamEffect.class);
+  private static final Logger log = Global.getLogger(SCY_khalkotauroiBeamEffect.class);
+  private static final Vector2f ZERO_VEC = new Vector2f();
+  private static final Vector2f FLARE_A = new Vector2f(594, 17);
+  private static final Vector2f FLARE_B = new Vector2f(654, 57);
+  private static final Vector2f FLARE_C = new Vector2f(203, 203);
+  private static final Color IMPACT_COLOR = new Color(25, 75, 150, 75);
+  private static final Color[] CORE_COLORS = new Color[7];
+  private static final Color[] FRINGE_COLORS = new Color[7];
+
+  static {
+    for (int i = 0; i < 7; i++) {
+      int c = 75 + 30 * i;
+      int f = 15 + 40 * i;
+      CORE_COLORS[i] = new Color(255, c, c, 255);
+      FRINGE_COLORS[i] = new Color(255, f, f, 255);
+    }
+  }
 
   private final IntervalUtil timer = new IntervalUtil(0.075f, 0.125f);
   private boolean logged = false;
-  private final Vector2f FLARE_A = new Vector2f(594, 17);
-  private final Vector2f FLARE_B = new Vector2f(654, 57);
-  private final Vector2f FLARE_C = new Vector2f(203, 203);
 
   @Override
   public void advance(float amount, CombatEngineAPI engine, BeamAPI beam) {
@@ -44,9 +56,9 @@ public class SCY_khalkotauroiBeamEffect implements BeamEffectPlugin {
             // where
             beam.getTo(),
             // speed
-            (Vector2f) new Vector2f(0, 0),
+            ZERO_VEC,
             // color
-            new Color(25, 75, 150, 75),
+            IMPACT_COLOR,
             // size
             MathUtils.getRandomNumberInRange(50f, 100f),
             // duration
@@ -58,39 +70,32 @@ public class SCY_khalkotauroiBeamEffect implements BeamEffectPlugin {
       if (timer.intervalElapsed()) {
         // pods count
         List<ShipAPI> thePods = beam.getSource().getChildModulesCopy();
-        for (Iterator<ShipAPI> iterator = thePods.iterator(); iterator.hasNext(); ) {
-          ShipAPI next = iterator.next();
-          if (!SCY_armorChild.isModuleAlive(next)) {
-            iterator.remove();
+        int alivePods = 0;
+        for (int i = 0, size = thePods.size(); i < size; i++) {
+          if (SCY_armorChild.isModuleAlive(thePods.get(i))) {
+            alivePods++;
           }
         }
 
         // beam visual
-        beam.setWidth(1.5f * thePods.size() + 10);
+        beam.setWidth(1.5f * alivePods + 10);
         beam.setCoreColor(
-            new Color(255, (75 + (30 * thePods.size())), (75 + (30 * thePods.size())), 255));
+            alivePods < CORE_COLORS.length
+                ? CORE_COLORS[alivePods]
+                : new Color(255, (75 + (30 * alivePods)), (75 + (30 * alivePods)), 255));
         beam.setFringeColor(
-            new Color(255, (15 + (40 * thePods.size())), (15 + (40 * thePods.size())), 255));
-        beam.setPixelsPerTexel((6 + 2 * thePods.size()) * (0.5f + pow / 2));
+            alivePods < FRINGE_COLORS.length
+                ? FRINGE_COLORS[alivePods]
+                : new Color(255, (15 + (40 * alivePods)), (15 + (40 * alivePods)), 255));
+        beam.setPixelsPerTexel((6 + 2 * alivePods) * (0.5f + pow / 2));
         // beam damage
         float OUTPUT = 10f;
-//        if (beam.getDamageTarget() != null) {
-//          engine.applyDamage(
-//              beam.getDamageTarget(),
-//              beam.getTo(),
-//              thePods.size() * OUTPUT,
-//              DamageType.ENERGY,
-//              0f,
-//              false,
-//              true,
-//              beam.getSource());
-//        }
 
-        beam.getWeapon().getDamage().setDamage(400+thePods.size()*100);
-        beam.getSource().getFluxTracker().increaseFlux(thePods.size() * OUTPUT, false);
+        beam.getWeapon().getDamage().setDamage(400 + alivePods * 100);
+        beam.getSource().getFluxTracker().increaseFlux(alivePods * OUTPUT, false);
 
         if (MagicRender.screenCheck(0.25f, beam.getFrom())) {
-          pow *= (thePods.size() + 2) / 6f;
+          pow *= (alivePods + 2) / 6f;
           // beam flare
           Vector2f offset = new Vector2f(beam.getFrom());
           Vector2f.sub(offset, beam.getSource().getLocation(), offset);

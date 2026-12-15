@@ -55,9 +55,9 @@ public class SCY_incom extends BaseIndustry {
             Commodities.ORGANS,
             Commodities.HAND_WEAPONS);
 
-    supply(SCY_items.INTEL, size - 4 - deficit.two);
+    supply(SCY_items.INTEL, Math.max(0, size - 4));
 
-    //        applyDeficitToProduction(0, deficit, SCY_items.INTEL);
+    applyDeficitToProduction(1, deficit, SCY_items.INTEL);
 
     if (!isFunctional()) {
       supply.clear();
@@ -72,6 +72,7 @@ public class SCY_incom extends BaseIndustry {
 
   @Override
   public void advance(float amount) {
+    super.advance(amount);
 
     // Allow the industry when well connected
     if (!bestFriends) {
@@ -80,7 +81,7 @@ public class SCY_incom extends BaseIndustry {
           .getRelationshipLevel("SCY")
           .isAtWorst(RepLevel.WELCOMING)) {
         Global.getSector().getPlayerFaction().addKnownIndustry(getId());
-        log.error("Intelligence Command: added to player");
+        log.info("Intelligence Command: added to player");
         bestFriends = true;
       }
     }
@@ -90,7 +91,6 @@ public class SCY_incom extends BaseIndustry {
       return;
     }
 
-    super.advance(amount);
     if (Global.getSector().getEconomy().isSimMode()) return;
     if (!isFunctional()) return;
 
@@ -98,39 +98,30 @@ public class SCY_incom extends BaseIndustry {
     tracker.advance(days);
 
     // alpha core removed or downgraded
-    Integer minDelay = 30;
-    Integer maxDelay = 90;
-    if (aiCore
-        && (market.getIndustry("SCY_incom").getAICoreId() == null
-            || !market.getIndustry("SCY_incom").getAICoreId().equals("alpha_core"))) {
-      log.error("Max reveal delay set to " + maxDelay + " for " + market.getName());
+    float minDelay = 30f;
+    float maxDelay = 90f;
+    boolean hasAlphaCore = Commodities.ALPHA_CORE.equals(aiCoreId);
+    if (aiCore && !hasAlphaCore) {
+      log.info("Max reveal delay set to " + maxDelay + " for " + market.getName());
       tracker.setInterval(minDelay, maxDelay);
       aiCore = false;
-    } else if (!aiCore
-        && market.getIndustry("SCY_incom").getAICoreId() != null
-        && market.getIndustry("SCY_incom").getAICoreId().equals("alpha_core")) {
+    } else if (!aiCore && hasAlphaCore) {
       // ALPHA ai core installed
-      log.error("Max reveal delay set to " + 2 * maxDelay / 3 + " for " + market.getName());
-      tracker.setInterval(minDelay, 2f * maxDelay / 3);
+      log.info("Max reveal delay set to " + (2f * maxDelay / 3f) + " for " + market.getName());
+      tracker.setInterval(minDelay, 2f * maxDelay / 3f);
       aiCore = true;
     }
 
     if (tracker.intervalElapsed()) {
-      if (!market.getIndustry("SCY_incom").getAllDeficit().isEmpty()) {
+      if (!getAllDeficit().isEmpty()) {
         return;
       }
       boolean revealed = false;
-      //            boolean removed = false;
-
-      //            //size/stability removal chance
-      //            float removal = 1f+(market.getSize()/40);
-      //            removal *= 0.5f+(market.getStabilityValue()/5);
 
       // reveal threats
       MarketAPI intel_market = market;
 
       for (IntelInfoPlugin i : Global.getSector().getIntelManager().getIntel()) {
-        log.info("Found intel: " + i.getClass().toString());
         if (i instanceof LuddicPathBaseIntel && ((LuddicPathBaseIntel) i).isHidden()) {
           ((LuddicPathBaseIntel) i).makeKnown();
           log.info("Revealing: " + ((LuddicPathBaseIntel) i).getName());
@@ -146,61 +137,23 @@ public class SCY_incom extends BaseIndustry {
           break;
         }
       }
-      //            if(!revealed && Math.random()<removal){
-      //                log.info("No hiden base to reveal, disrupting their operations instead.");
-      //                for(IntelInfoPlugin i : Global.getSector().getIntelManager().getIntel()){
-      //                    log.info("Found intel: "+i.getClass().toString());
-      //
-      //                    if(i instanceof LuddicPathCellsIntel
-      ////                            && ((LuddicPathCellsIntel)i).getMarket().isPlayerOwned()
-      //                            ){
-      //                        ((LuddicPathCellsIntel)i).endImmediately();
-      //                        log.info("Dissolving Pather cell on:
-      // "+((LuddicPathCellsIntel)i).getMarket().getName());
-      //                        intel_market = ((LuddicPathCellsIntel)i).getMarket();
-      //                        removed=true;
-      //                        break;
-      //                    }
-      //
-      //                    if(i instanceof PirateActivityIntel
-      ////                            &&
-      // ((PirateActivityIntel)i).getSystem()==market.getStarSystem()
-      //                            ){
-      //                        ((PirateActivityIntel)i).endImmediately();
-      //                        log.info("Disrupting Pirates operations in:
-      // "+((PirateActivityIntel)i).getSystem().getName());
-      //                        intel_market = market;
-      //                        removed=true;
-      //                        break;
-      //                    }
-      ////
-      ////                    if(i instanceof RaidIntel
-      ////                            && ((RaidIntel)i).isPlayerTargeted()
-      ////                            ){
-      ////                        ((RaidIntel)i).
-      ////                    }
-      //                }
-      //            }
 
-      if (revealed) {
-        if (market.isPlayerOwned()) {
-          MessageIntel intel =
-              new MessageIntel(
-                  getCurrentName() + txt("indus_intel_0") + market.getName(),
-                  Misc.getBasePlayerColor());
-          intel.addLine(
-              BaseIntelPlugin.BULLET
-                  + txt("indus_intel_1")
-                  + intel_market.getStarSystem().getName());
-          intel.setIcon(Global.getSector().getPlayerFaction().getCrest());
-          intel.setSound(BaseIntelPlugin.getSoundStandardUpdate());
-          //                    intel.setPostingLocation(intel_market.getPrimaryEntity());
-          Global.getSector()
-              .getCampaignUI()
-              .addMessage(intel, CommMessageAPI.MessageClickAction.INTEL_TAB, market);
-        }
+      if (revealed && market.isPlayerOwned() && intel_market != null && intel_market.getStarSystem() != null) {
+        MessageIntel intel =
+            new MessageIntel(
+                getCurrentName() + txt("indus_intel_0") + market.getName(),
+                Misc.getBasePlayerColor());
+        intel.addLine(
+            BaseIntelPlugin.BULLET
+                + txt("indus_intel_1")
+                + " "
+                + intel_market.getStarSystem().getName());
+        intel.setIcon(Global.getSector().getPlayerFaction().getCrest());
+        intel.setSound(BaseIntelPlugin.getSoundStandardUpdate());
+        Global.getSector()
+            .getCampaignUI()
+            .addMessage(intel, CommMessageAPI.MessageClickAction.INTEL_TAB, market);
       }
-
     }
   }
 

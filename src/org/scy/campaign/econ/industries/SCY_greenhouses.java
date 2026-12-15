@@ -19,10 +19,10 @@ public class SCY_greenhouses extends BaseIndustry {
     Pair<String, Integer> deficit =
         getMaxDeficit(Commodities.HEAVY_MACHINERY, Commodities.CREW, Commodities.VOLATILES);
 
-    supply(Commodities.FOOD, size - 2 - deficit.two);
-    supply(Commodities.ORGANICS, size - 3 - deficit.two);
+    supply(Commodities.FOOD, Math.max(0, size - 2));
+    supply(Commodities.ORGANICS, Math.max(0, size - 3));
 
-    //        applyDeficitToProduction(0, deficit, Commodities.FOOD, Commodities.ORGANICS);
+    applyDeficitToProduction(1, deficit, Commodities.FOOD, Commodities.ORGANICS);
 
     if (!isFunctional()) {
       supply.clear();
@@ -32,6 +32,11 @@ public class SCY_greenhouses extends BaseIndustry {
   @Override
   public void unapply() {
     super.unapply();
+  }
+
+  @Override
+  public boolean canImproveToIncreaseProduction() {
+    return true;
   }
 
   @Override

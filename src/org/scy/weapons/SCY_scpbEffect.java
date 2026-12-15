@@ -16,7 +16,9 @@ import java.awt.*;
 
 public class SCY_scpbEffect implements BeamEffectPlugin {
 
-  private final Color PARTICLE_COLOR = new Color(50, 175, 250, 255);
+  private static final Color PARTICLE_COLOR = new Color(50, 175, 250, 255);
+  private static final Color GLOW_COLOR = new Color(50, 100, 255, 255);
+  private static final Vector2f ZERO_VEC = new Vector2f();
   private boolean hasFired = false;
   private float timer = 0;
 
@@ -52,7 +54,7 @@ public class SCY_scpbEffect implements BeamEffectPlugin {
               // where
               end,
               // speed
-              (Vector2f) new Vector2f(0, 0),
+              ZERO_VEC,
               // color
               PARTICLE_COLOR,
               // size
@@ -66,8 +68,8 @@ public class SCY_scpbEffect implements BeamEffectPlugin {
             .playSound("SCY_scpb", 1f, 1f, start, beam.getSource().getVelocity());
         if (visibleStart) {
           // weapon glow
-          engine.addHitParticle(start, new Vector2f(), 75, 1f, 0.3f, new Color(50, 100, 255, 255));
-          engine.addHitParticle(start, new Vector2f(), 50, 1f, 0.1f, Color.WHITE);
+          engine.addHitParticle(start, ZERO_VEC, 75, 1f, 0.3f, GLOW_COLOR);
+          engine.addHitParticle(start, ZERO_VEC, 50, 1f, 0.1f, Color.WHITE);
         }
 
         if (visibleStart || visibleEnd) {

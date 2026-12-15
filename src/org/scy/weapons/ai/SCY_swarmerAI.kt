@@ -30,7 +30,10 @@ class SCY_swarmerAI(
     // Guidance State
     private val navInterval = IntervalUtil(0.1f, 0.2f)
     private val offsetInterval = IntervalUtil(0.25f, 0.5f)
-    private val guidanceState = GeneralMissileAI.WeavingState(0.8f)
+    private val guidanceState = GeneralMissileAI.WeavingState(
+        offsetRange = 0.80f,
+        maxImpactAngleDeg = 60f
+    )
 
     init {
         if (launchingShip.variant?.hasHullMod("eccm") == true) {
@@ -49,20 +52,20 @@ class SCY_swarmerAI(
             return
         }
 
-        // The missile takes some time before starting to seek its target
+        // The missile takes some time before starting to seek its target (smooth booster ramp)
         if (isSeeking) {
-            missile.giveCommand(ShipCommand.ACCELERATE)
+            val launchThrottle = 0.35f + 0.45f * (seekingTimer / seekingDoneTime).coerceIn(0f, 1f)
+            GeneralMissileAI.applyForwardThrottle(missile, launchThrottle, amount)
             seekingTimer += amount
             if (seekingTimer >= seekingDoneTime) {
                 isSeeking = false
                 target = MagicTargeting.pickTarget(
                     missile,
                     MagicTargeting.targetSeeking.LOCAL_RANDOM,
-                    750, 360,
+                    1600, 360,
                     3, 2, 1, 1, 1,
                     true
-                )
-
+                ) ?: launchingShip.shipTarget
             }
             return
         }
@@ -79,7 +82,7 @@ class SCY_swarmerAI(
             target = MagicTargeting.pickTarget(
                 missile,
                 MagicTargeting.targetSeeking.FULL_RANDOM,
-                500, 360,
+                1600, 360,
                 3, 2, 1, 1, 1,
                 true
             )
@@ -88,7 +91,8 @@ class SCY_swarmerAI(
             return
         }
 
-        // Use the shared weaving guidance logic
+        // Use the shared realistic forward-thrust-only space weaving guidance
+        val hasEccm = launchingShip.variant?.hasHullMod("eccm") == true
         GeneralMissileAI.guideWeavingMissile(
             missile = missile,
             target = currentTarget,
@@ -96,8 +100,9 @@ class SCY_swarmerAI(
             navInterval = navInterval,
             offsetInterval = offsetInterval,
             state = guidanceState,
-            proportionalNavN = 3f,
-            minSpeed = 1f
+            proportionalNavN = if (hasEccm) 3.6f else 3.0f,
+            minSpeed = 1f,
+            eccm = hasEccm
         )
     }
 }

@@ -22,6 +22,9 @@ public final class Groups {
                 case "battle":
                     all.addAll(ScyBattleChecks.steps());
                     break;
+                case "benchmark":
+                    all.addAll(ScyBenchmarkChecks.steps());
+                    break;
                 default:
                     throw new IllegalArgumentException("Unknown group " + one);
             }

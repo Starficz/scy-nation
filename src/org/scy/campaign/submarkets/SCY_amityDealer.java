@@ -63,6 +63,10 @@ public class SCY_amityDealer extends BaseSubmarketPlugin {
                 factionPicker.add(faction.getId());
             }
         }
+        if (factionPicker.isEmpty()) {
+            sinceLastCargoUpdate = 0f;
+            return;
+        }
 
         // WEAPONS AND FIGHTERS
 
@@ -80,11 +84,16 @@ public class SCY_amityDealer extends BaseSubmarketPlugin {
         variation *= MAX_WEAPONS;
         List<CargoStackAPI> validStack = new ArrayList<>();
 
-        for (float i = 0f; i < variation; i = (float) cargo.getStacksCopy().size()) {
+        int maxWeaponAttempts = Math.max(20, (int) (variation * 4));
+        int attempts = 0;
+        while (cargo.getStacksCopy().size() < variation && attempts < maxWeaponAttempts) {
+            attempts++;
+            String pickedFaction = factionPicker.pick();
+            if (pickedFaction == null) break;
 
             // add some weapons and fighters (at the same time to save cycles and ensure a good mix)
-            addWeapons(5, MathUtils.getRandomNumberInRange(10, 20), MathUtils.getRandomNumberInRange(2, 3), factionPicker.pick());
-            addFighters(2, MathUtils.getRandomNumberInRange(5, 8), MathUtils.getRandomNumberInRange(2, 3), factionPicker.pick());
+            addWeapons(5, MathUtils.getRandomNumberInRange(10, 20), MathUtils.getRandomNumberInRange(2, 3), pickedFaction);
+            addFighters(2, MathUtils.getRandomNumberInRange(5, 8), MathUtils.getRandomNumberInRange(2, 3), pickedFaction);
 
             // check for invalid stuff
             List<CargoStackAPI> toRemove = new ArrayList<>();
@@ -151,7 +160,10 @@ public class SCY_amityDealer extends BaseSubmarketPlugin {
 
         // same thing but non verbose
         for (int i = 0; i < 10; i++) {
-            FactionAPI faction = Global.getSector().getFaction(factionPicker.pick());
+            String pickedId = factionPicker.pick();
+            if (pickedId == null) break;
+            FactionAPI faction = Global.getSector().getFaction(pickedId);
+            if (faction == null) continue;
             log.debug("Picking ship from " + faction.getId());
 
             addShips(

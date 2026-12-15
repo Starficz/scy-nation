@@ -7,11 +7,14 @@ import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import org.lwjgl.input.Keyboard;
+import org.magiclib.hullmods.enhancedmodule.EnhancedModuleArmor;
 
 import java.awt.*;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,8 +24,19 @@ public class SCY_modularArmor extends BaseHullMod {
 
   private final String SCY_ARMOR_MOD = "SCY_ARMOR_MOD";
   private static final String ARMOR_STATS_APPLIED_TAG = "SCY_armorStatsApplied";
+  private static final String SHIP_STATE_KEY = "SCY_modularArmorState";
+  private static final ShipAPI[] EMPTY_MODULES = new ShipAPI[0];
+  private static final ConcurrentHashMap<String, Integer> MODULE_COUNT_CACHE = new ConcurrentHashMap<>();
   protected Object SPEED_STATUS_KEY = new Object();
   private final float SPEED_BONUS = 0.25f;
+
+  private static final class ShipArmorState {
+    ShipAPI[] modules;
+    boolean[] statsApplied;
+    boolean enhancedApplied;
+    boolean statsRemoved;
+    float lastSpeedRatio = -1f;
+  }
 
   @Override
   public String getDescriptionParam(int index, ShipAPI.HullSize hullSize) {
@@ -39,11 +53,11 @@ public class SCY_modularArmor extends BaseHullMod {
           boolean isForModSpec) {
 
     if (ship == null) return;
-    ShipVariantAPI variant = Global.getSettings().getVariant(ship.getHullSpec().getBaseHullId() + "_combat");
-
-
-    if (variant == null) return;
     if (ship.getVariant().getStationModules().isEmpty()) return;
+    ShipVariantAPI variant = Global.getSettings().getVariant(ship.getHullSpec().getBaseHullId() + "_combat");
+    if (variant == null || variant.getStationModules().isEmpty()) {
+      variant = ship.getVariant();
+    }
 
     // title
     tooltip.addSectionHeading(txt("hm_armorStat0"), Alignment.MID, 15);
@@ -105,27 +119,79 @@ public class SCY_modularArmor extends BaseHullMod {
   public void advanceInCombat(ShipAPI ship, float amount) {
     //Yoinked whole-cloth from SCY. <3 ya Tarty
     //Note by Starficz, I've refactored this code so much I have no clue how much was from Tart anymore
-    if (ship==null || Global.getCombatEngine().isPaused()) {
+    CombatEngineAPI engine = Global.getCombatEngine();
+    if (ship == null || engine == null || engine.isPaused()) {
       return;
+    }
+
+    Map<String, Object> customData = ship.getCustomData();
+    ShipArmorState state = (ShipArmorState) customData.get(SHIP_STATE_KEY);
+    if (state == null) {
+      state = new ShipArmorState();
+      customData.put(SHIP_STATE_KEY, state);
     }
 
     if (!ship.isAlive()) {
-      removeStats(ship);
+      if (!state.statsRemoved) {
+        removeStats(ship);
+        state.statsRemoved = true;
+        state.lastSpeedRatio = -1f;
+      }
       return;
     }
+    state.statsRemoved = false;
 
-    SCY_armorChild.applyEnhancedArmorToParent(ship);
+    if (!state.enhancedApplied) {
+      SCY_armorChild.applyEnhancedArmorToParent(ship);
+      if (ship.hasTag(EnhancedModuleArmor.MODULE_LISTENERS_ADDED)) {
+        state.enhancedApplied = true;
+      }
+    }
 
-    // apply speed boost for main ship and durability buffs to modules from main ship's hullmods
-    ShipVariantAPI variant = Global.getSettings().getVariant(ship.getHullSpec().getBaseHullId() + "_combat");
-    float modules = variant == null ? 0 : variant.getStationModules().size();
+    // Cache module count per baseHullId to avoid per-frame string concat & variant lookup
+    String baseHullId = ship.getHullSpec().getBaseHullId();
+    Integer cachedCount = MODULE_COUNT_CACHE.get(baseHullId);
+    int modules;
+    if (cachedCount != null) {
+      modules = cachedCount;
+    } else {
+      ShipVariantAPI variant = Global.getSettings().getVariant(baseHullId + "_combat");
+      modules = (variant != null && !variant.getStationModules().isEmpty())
+          ? variant.getStationModules().size()
+          : (ship.getVariant() != null ? ship.getVariant().getStationModules().size() : 0);
+      MODULE_COUNT_CACHE.put(baseHullId, modules);
+    }
 
-    float alive = 0;
-    for(ShipAPI module : ship.getChildModulesCopy()){
+    ShipAPI[] childModules = state.modules;
+    if (childModules == null) {
+      if (modules == 0 && !ship.isShipWithModules()) {
+        childModules = EMPTY_MODULES;
+        state.modules = childModules;
+      } else {
+        List<ShipAPI> copy = ship.getChildModulesCopy();
+        if (!copy.isEmpty()) {
+          childModules = copy.toArray(new ShipAPI[copy.size()]);
+          state.modules = childModules;
+          state.statsApplied = new boolean[childModules.length];
+        } else {
+          childModules = EMPTY_MODULES;
+        }
+      }
+    }
+
+    int alive = 0;
+    boolean[] statsApplied = state.statsApplied;
+    for (int i = 0; i < childModules.length; i++) {
+      ShipAPI module = childModules[i];
+      if (module.getParentStation() != ship || module.getStationSlot() == null) continue;
       if (!SCY_armorChild.isModuleAlive(module)) continue;
       alive++;
-      if(module.hasTag(ARMOR_STATS_APPLIED_TAG)) continue;
-      if(ship.getVariant() == null || module.getVariant() == null) continue;
+      if (statsApplied != null && statsApplied[i]) continue;
+      if (module.hasTag(ARMOR_STATS_APPLIED_TAG)) {
+        if (statsApplied != null) statsApplied[i] = true;
+        continue;
+      }
+      if (ship.getVariant() == null || module.getVariant() == null) continue;
 
       ShipHullSpecAPI hullSpec = module.getVariant().getHullSpec();
       HPmults mults = getTotalMults(ship.getVariant(), hullSpec.getArmorRating(), hullSpec.getHitpoints());
@@ -136,12 +202,25 @@ public class SCY_modularArmor extends BaseHullMod {
       module.getMutableStats().getEnergyDamageTakenMult().modifyMult(SCY_ARMOR_MOD, mults.energyMult);
       module.getMutableStats().getHighExplosiveDamageTakenMult().modifyMult(SCY_ARMOR_MOD, mults.heMult);
       module.addTag(ARMOR_STATS_APPLIED_TAG);
+      if (statsApplied != null) statsApplied[i] = true;
     }
 
-    if(modules!=0){
-      //speed bonus applies linearly
-      float speedRatio=1 - (alive / modules);
-      applyStats(speedRatio, ship);
+    if (modules != 0) {
+      // speed bonus applies linearly
+      float speedRatio = 1f - ((float) alive / (float) modules);
+      if (speedRatio != state.lastSpeedRatio) {
+        state.lastSpeedRatio = speedRatio;
+        applyStats(speedRatio, ship);
+      }
+      if (engine.getPlayerShip() == ship && speedRatio > 0.01f) {
+        String modularIcon = Global.getSettings().getSpriteName("icons", "scy_modules");
+        engine.maintainStatusForPlayerShip(
+            SPEED_STATUS_KEY,
+            modularIcon,
+            "Damaged Modular Armor",
+            "+" + Math.round((speedRatio * SPEED_BONUS * 100)) + "% top speed",
+            false);
+      }
     }
   }
 
@@ -154,17 +233,12 @@ public class SCY_modularArmor extends BaseHullMod {
   }
 
   private void applyStats(float speedRatio, ShipAPI ship) {
-    ship.getMutableStats().getMaxSpeed().modifyMult(SCY_ARMOR_MOD, (1 + (speedRatio * SPEED_BONUS)));
-    ship.getMutableStats().getAcceleration().modifyMult(SCY_ARMOR_MOD, (1 + (speedRatio * SPEED_BONUS)));
-    ship.getMutableStats().getDeceleration().modifyMult(SCY_ARMOR_MOD, (1 + (speedRatio * SPEED_BONUS)));
-    ship.getMutableStats().getMaxTurnRate().modifyMult(SCY_ARMOR_MOD, (1 + (speedRatio * SPEED_BONUS)));
-    ship.getMutableStats().getTurnAcceleration().modifyMult(SCY_ARMOR_MOD, (1 + (speedRatio * SPEED_BONUS)));
-
-    CombatEngineAPI engine = Global.getCombatEngine();
-    if(engine.getPlayerShip() == ship && speedRatio > 0.01f){
-      String modularIcon = Global.getSettings().getSpriteName("icons", "scy_modules");
-      engine.maintainStatusForPlayerShip(SPEED_STATUS_KEY, modularIcon, "Damaged Modular Armor", "+" + Math.round((speedRatio * SPEED_BONUS * 100)) + "% top speed" , false);
-    }
+    float mult = 1f + (speedRatio * SPEED_BONUS);
+    ship.getMutableStats().getMaxSpeed().modifyMult(SCY_ARMOR_MOD, mult);
+    ship.getMutableStats().getAcceleration().modifyMult(SCY_ARMOR_MOD, mult);
+    ship.getMutableStats().getDeceleration().modifyMult(SCY_ARMOR_MOD, mult);
+    ship.getMutableStats().getMaxTurnRate().modifyMult(SCY_ARMOR_MOD, mult);
+    ship.getMutableStats().getTurnAcceleration().modifyMult(SCY_ARMOR_MOD, mult);
   }
 
   public static class HPmults{

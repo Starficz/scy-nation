@@ -17,20 +17,28 @@ public class SCY_outposts implements SectorGeneratorPlugin {
   @Override
   public void generate(SectorAPI sector) {
     StarSystemAPI system = sector.getStarSystem("tyle");
-    PlanetAPI planet = null;
-    for (PlanetAPI p : system.getPlanets()) {
-      if (p.getId().equals("antillia_b")) {
-        planet = p;
+    if (system != null) {
+      PlanetAPI planet = null;
+      for (PlanetAPI p : system.getPlanets()) {
+        if ("antillia_b".equals(p.getId())) {
+          planet = p;
+          break;
+        }
+      }
+      SectorEntityToken focus = planet != null ? planet : system.getStar();
+      if (focus != null) {
+        SectorEntityToken outpostA =
+            system.addCustomEntity("SCY_tyleOutpost", txt("stm_tyle"), "SCY_outpost", "SCY");
+        outpostA.setCircularOrbitPointingDown(
+            focus, MathUtils.getRandomNumberInRange(0, 360), planet != null ? 500 : 4000, 60);
       }
     }
-    SectorEntityToken outpostA =
-        system.addCustomEntity("SCY_tyleOutpost", txt("stm_tyle"), "SCY_outpost", "SCY");
-    outpostA.setCircularOrbitPointingDown(
-        planet, MathUtils.getRandomNumberInRange(0, 360), 500, 60);
 
     system = sector.getStarSystem("askonia");
-    SectorEntityToken outpostB =
-        system.addCustomEntity("SCY_askoniaOutpost", txt("stm_askonia"), "SCY_outpost", "SCY");
-    outpostB.setCircularOrbitPointingDown(system.getStar(), 230, 11000, 600);
+    if (system != null && system.getStar() != null) {
+      SectorEntityToken outpostB =
+          system.addCustomEntity("SCY_askoniaOutpost", txt("stm_askonia"), "SCY_outpost", "SCY");
+      outpostB.setCircularOrbitPointingDown(system.getStar(), 230, 11000, 600);
+    }
   }
 }

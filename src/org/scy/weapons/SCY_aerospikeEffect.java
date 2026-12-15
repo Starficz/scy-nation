@@ -3,6 +3,7 @@
 */
 package org.scy.weapons;
 
+import com.fs.starfarer.api.AnimationAPI;
 import com.fs.starfarer.api.combat.*;
 import com.fs.starfarer.api.combat.ShipEngineControllerAPI.ShipEngineAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
@@ -16,7 +17,18 @@ import java.util.List;
 
 public class SCY_aerospikeEffect implements EveryFrameWeaponEffectPlugin {
 
+  private static final Color ENGINE_FLAME_HIDE = new Color(255, 200, 60, 0);
+  private static final Color TRANSPARENT = new Color(0, 0, 0, 0);
+  private static final Color[] WHITE_ALPHA_COLORS = new Color[256];
+
+  static {
+    for (int i = 0; i < 256; i++) {
+      WHITE_ALPHA_COLORS[i] = new Color(255, 255, 255, i);
+    }
+  }
+
   private boolean runOnce = false;
+  private boolean disabled = false;
   private ShipAPI SHIP;
   private float SPEED;
   private ShipEngineControllerAPI ENGINES;
@@ -33,6 +45,9 @@ public class SCY_aerospikeEffect implements EveryFrameWeaponEffectPlugin {
     private final float SIZE;
     private float FLAME_THROTTLE;
     private float HEAT_THROTTLE;
+    private int lastFlameRgba;
+    private Color lastFlameColor;
+    private int lastHeatAlpha = -1;
 
     private aerospikeData(
         WeaponAPI flame,
@@ -105,23 +120,20 @@ public class SCY_aerospikeEffect implements EveryFrameWeaponEffectPlugin {
         }
       }
 
-      for (ShipEngineAPI e : SHIP.getEngineController().getShipEngines()) {
+      for (ShipEngineAPI e : ENGINES.getShipEngines()) {
 
         if (flameCenter != null
             && MathUtils.isWithinRange(e.getLocation(), flameCenter.getLocation(), 10)) {
           engineCenter = e;
-          SHIP.getEngineController()
-              .fadeToOtherColor(e, new Color(255, 200, 60, 0), new Color(0, 0, 0, 0), 1, 1);
+          ENGINES.fadeToOtherColor(e, ENGINE_FLAME_HIDE, TRANSPARENT, 1, 1);
         } else if (flameLeft != null
             && MathUtils.isWithinRange(e.getLocation(), flameLeft.getLocation(), 10)) {
           engineLeft = e;
-          SHIP.getEngineController()
-              .fadeToOtherColor(e, new Color(255, 200, 60, 0), new Color(0, 0, 0, 0), 1, 1);
+          ENGINES.fadeToOtherColor(e, ENGINE_FLAME_HIDE, TRANSPARENT, 1, 1);
         } else if (flameRight != null
             && MathUtils.isWithinRange(e.getLocation(), flameRight.getLocation(), 10)) {
           engineRight = e;
-          SHIP.getEngineController()
-              .fadeToOtherColor(e, new Color(255, 200, 60, 0), new Color(0, 0, 0, 0), 1, 1);
+          ENGINES.fadeToOtherColor(e, ENGINE_FLAME_HIDE, TRANSPARENT, 1, 1);
         }
       }
 
@@ -182,11 +194,13 @@ public class SCY_aerospikeEffect implements EveryFrameWeaponEffectPlugin {
         for (aerospikeData a : AEROSPIKES) {
           a.FLAME.getAnimation().setFrame(0);
           a.FLAME.getAnimation().setFrameRate(0);
-          a.FLAME.getSprite().setColor(new Color(0, 0, 0, 0));
-          a.FLAME.getSprite().setAlphaMult(0);
-          a.FLAME.getSprite().setAdditiveBlend();
+          SpriteAPI flameSprite = a.FLAME.getSprite();
+          flameSprite.setColor(TRANSPARENT);
+          flameSprite.setAlphaMult(0);
+          flameSprite.setAdditiveBlend();
           a.HEAT.setColor(Color.BLACK);
         }
+        disabled = true;
         return;
       }
 
@@ -199,20 +213,18 @@ public class SCY_aerospikeEffect implements EveryFrameWeaponEffectPlugin {
       }
     }
 
-    if (engine.isPaused()) {
+    if (disabled || engine.isPaused()) {
       return;
     }
 
     // screencheck
     if (!MagicRender.screenCheck(0.3f, SHIP.getLocation())) return;
 
-    // check for death
-    if (!SHIP.isAlive()) {
-      for (aerospikeData a : AEROSPIKES) {
-        a.FLAME.getAnimation().setFrame(0);
-        a.FLAME.getAnimation().setAlphaMult(0);
-        a.FLAME.getAnimation().setFrameRate(0);
-        a.HEAT.setColor(new Color(0, 0, 0, 0));
+    // check for death (O(1) fast check every frame; full isAlive() check inside 30fps tick)
+    if (SHIP.isHulk() || SHIP.getHitpoints() <= 0f) {
+      disableAerospikes();
+      if (SHIP.isHulk()) {
+        disabled = true;
       }
       return;
     }
@@ -220,6 +232,10 @@ public class SCY_aerospikeEffect implements EveryFrameWeaponEffectPlugin {
     // 30FPS
     timer.advance(amount);
     if (timer.intervalElapsed()) {
+      if (!SHIP.isAlive()) {
+        disableAerospikes();
+        return;
+      }
 
       // check the current behavior of the ship
       float throttle = 1;
@@ -240,7 +256,8 @@ public class SCY_aerospikeEffect implements EveryFrameWeaponEffectPlugin {
       throttle *= SHIP.getMutableStats().getMaxSpeed().getModifiedValue() / SPEED;
 
       // apply to individuals engine
-      for (aerospikeData a : AEROSPIKES) {
+      for (int i = 0, size = AEROSPIKES.size(); i < size; i++) {
+        aerospikeData a = AEROSPIKES.get(i);
         float flameout = 1;
         // check for individual extinguished engine
         if (a.ENGINE.isDisabled()) {
@@ -264,25 +281,49 @@ public class SCY_aerospikeEffect implements EveryFrameWeaponEffectPlugin {
         }
 
         // modify the size and opacity of the heat and flame accordingly
-        int frame = a.FLAME.getAnimation().getFrame() + 1;
-        if (frame >= a.FLAME.getAnimation().getNumFrames()) {
+        AnimationAPI anim = a.FLAME.getAnimation();
+        int frame = anim.getFrame() + 1;
+        if (frame >= anim.getNumFrames()) {
           frame = 1;
         }
 
         float color = Math.min(1, Math.max(0, a.FLAME_THROTTLE * 0.75f));
 
-        SHIP.getEngineController()
-            .fadeToOtherColor(a, new Color(255, 200, 60, 0), new Color(0, 0, 0, 0), 1, 1);
+        ENGINES.fadeToOtherColor(a, ENGINE_FLAME_HIDE, TRANSPARENT, 1, 1);
 
-        a.FLAME.getAnimation().setFrame(frame);
-        a.FLAME.getSprite().setHeight(a.SIZE * (0.5f + a.FLAME_THROTTLE / 2));
-        a.FLAME.getSprite().setCenterY(a.FLAME.getSprite().getHeight() / 2);
-        a.FLAME
-            .getSprite()
-            .setColor(
-                new Color(1, 0.25f + (0.75f * color), 0.25f + (SOmult * 0.75f * color), color));
-        a.HEAT.setColor(new Color(1, 1, 1, Math.min(1, Math.max(0, a.HEAT_THROTTLE))));
+        anim.setFrame(frame);
+        SpriteAPI flameSprite = a.FLAME.getSprite();
+        float flameHeight = a.SIZE * (0.5f + a.FLAME_THROTTLE / 2);
+        flameSprite.setHeight(flameHeight);
+        flameSprite.setCenterY(flameHeight / 2);
+
+        int gi = (int) ((0.25f + (0.75f * color)) * 255 + 0.5);
+        int bi = (int) ((0.25f + (SOmult * 0.75f * color)) * 255 + 0.5);
+        int ai = (int) (color * 255 + 0.5);
+        int flameRgba = (ai << 24) | 0x00FF0000 | (gi << 8) | bi;
+        if (a.lastFlameColor == null || flameRgba != a.lastFlameRgba) {
+          a.lastFlameRgba = flameRgba;
+          a.lastFlameColor = new Color(255, gi, bi, ai);
+        }
+        flameSprite.setColor(a.lastFlameColor);
+
+        int heatAlpha = (int) (Math.min(1, Math.max(0, a.HEAT_THROTTLE)) * 255 + 0.5);
+        if (heatAlpha != a.lastHeatAlpha) {
+          a.lastHeatAlpha = heatAlpha;
+          a.HEAT.setColor(WHITE_ALPHA_COLORS[heatAlpha]);
+        }
       }
+    }
+  }
+
+  private void disableAerospikes() {
+    for (int i = 0, size = AEROSPIKES.size(); i < size; i++) {
+      aerospikeData a = AEROSPIKES.get(i);
+      AnimationAPI anim = a.FLAME.getAnimation();
+      anim.setFrame(0);
+      anim.setAlphaMult(0);
+      anim.setFrameRate(0);
+      a.HEAT.setColor(TRANSPARENT);
     }
   }
 }

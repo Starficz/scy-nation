@@ -105,6 +105,7 @@ Dependencies are IntelliJ application-level libraries, not declared in any build
 - `@Override` is used consistently. No other annotations (`@Nullable`, `@NotNull`, etc.).
 
 ### Kotlin-Specific
+- **All new features and new source files must be written in Kotlin** (do not add new `.java` files unless strictly required by a Java-only processor/interface constraint).
 - Extension functions on API types (`ArmorGridAPI.weakestArmorRegion()`)
 - Operator overloading for `Vector2f` and `Complex` arithmetic
 - `data class` for immutable snapshots (`ShipStateSnapshot`, `WeaponSnapshot`)
@@ -177,3 +178,4 @@ public static final boolean haveNexerelin =
   by Starsector CSV data files via fully-qualified class names.
 - Do not introduce build tools (Gradle, Maven); the project uses IntelliJ artifacts.
 - Do not add `@Nullable`/`@NotNull` annotations; the codebase does not use them.
+- Do not hand-roll campaign/fleet/dialog mechanics before checking vanilla Starsector patterns in `starsector-knowledge` (`RouteManager`, `RouteFleetAssignmentAI`, `rules.csv`, `Misc.*`).
