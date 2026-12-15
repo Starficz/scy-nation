@@ -1,47 +1,122 @@
-name: GitHub Release
+name: Release
 
 on:
-  # Triggers the workflow on pushing a tag only
   push:
-    tags: "*"
-    branches:
-      - "!*"
+    tags:
+      - "v*"
 
-  # Allows you to run this workflow manually from the Actions tab
-  workflow_dispatch:
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
-    # The type of runner that the job will run on
+  release:
     runs-on: ubuntu-latest
-
     steps:
-      # Checks-out repository under $GITHUB_WORKSPACE, so your job can access it
-      # GitHub Actions by default doesn't check out tags, so make sure those are included
-      - name: Checkout
-        uses: actions/checkout@v2
-        
-      - name: Fetch Tags
-        run: git fetch --prune --unshallow --tags
-        
-      - name: Set Variables
-        run: |
-          echo "VERSION=$(git describe --tags)" >> $GITHUB_ENV
-          git log --format=%B -n 1 $(git log -1 --pretty=format:"%h") | cat - > changes.txt
-
-      - name: Create Mod Zipfile
-        run: |
-          cd ./.github/workflows/
-          chmod +x ./runner.sh
-          ./runner.sh
-          
-      - name: Publish Release on GitHub
-        uses: "ncipollo/release-action@v1"
+      - name: Checkout tag
+        uses: actions/checkout@v4
         with:
-          name: ${{ env.VERSION }}
-          tag: ${{ env.VERSION }}
-          bodyFile: changes.txt
-          draft: false
-          prerelease: false
-          token: ${{ secrets.GITHUB_TOKEN }}
-          artifacts: ".github/workflows/artifacts/*"
+          fetch-depth: 0
+
+      - name: Verify version metadata and extract release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+
+          tag = os.environ["TAG"]
+          if not tag.startswith("v"):
+              sys.exit(f"Tag must start with 'v': {tag}")
+          tag_ver = tag[1:]
+
+          def load_json(path):
+              with open(path, encoding="utf-8") as f:
+                  text = "\n".join(l for l in f.read().splitlines() if not l.lstrip().startswith("#"))
+              text = re.sub(r",(\s*[}\]])", r"\1", text)
+              return json.loads(text)
+
+          raw_mod_ver = load_json("mod_info.json")["version"]
+          if isinstance(raw_mod_ver, dict):
+              mod_ver = f"{raw_mod_ver['major']}.{raw_mod_ver['minor']}.{raw_mod_ver['patch']}"
+          else:
+              mod_ver = str(raw_mod_ver)
+
+          mv = load_json("SCY.version")["modVersion"]
+          vfile_ver = f"{mv['major']}.{mv['minor']}.{mv['patch']}"
+
+          if mod_ver != tag_ver:
+              sys.exit(f"mod_info.json version ({mod_ver}) != tag ({tag_ver})")
+          if vfile_ver != tag_ver:
+              sys.exit(f"SCY.version ({vfile_ver}) != tag ({tag_ver})")
+
+          with open("changelog.md", encoding="utf-8") as f:
+              changelog = f.read()
+          m = re.search(
+              r"^## (?:Version )?" + re.escape(tag_ver) + r"[ \t]*\r?\n(.*?)(?=^## |\Z)",
+              changelog,
+              flags=re.MULTILINE | re.DOTALL,
+          )
+          if not m or not m.group(1).strip():
+              sys.exit(f"changelog.md has no '## Version {tag_ver}' section")
+          with open("release-notes.md", "w", encoding="utf-8") as out:
+              out.write(m.group(1).strip() + "\n")
+
+          print(f"Verified {tag} (mod_info.json={mod_ver}, SCY.version={vfile_ver})")
+          PY
+
+      - name: Pack ScyNation.zip
+        run: python3 release.py --ci
+
+      - name: Create draft release and upload ScyNation.zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/ScyNation.zip --clobber
+            gh release edit "$TAG" --title "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release/ScyNation.zip \
+              --title "$TAG" \
+              --notes-file release-notes.md \
+              --draft
+          fi
+
+      - name: Publish release as latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release edit "$TAG" --draft=false --prerelease=false --latest
+
+      - name: Verify /releases/latest/download/ScyNation.zip
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          url="https://github.com/${REPO}/releases/latest/download/ScyNation.zip"
+          for i in $(seq 1 10); do
+            loc=$(curl -sSI "$url" | awk -F': ' 'tolower($1)=="location"{print $2}' | tr -d '\r')
+            echo "Attempt $i: $url -> $loc"
+            if [[ "$loc" == *"/releases/download/${TAG}/ScyNation.zip"* ]]; then
+              curl -fsSL -o /dev/null "$url"
+              echo "Verified live asset for $TAG"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::/releases/latest/download/ScyNation.zip did not resolve to $TAG"
+          exit 1
+
+      - name: Fast-forward main to release tag
+        run: |
+          git fetch origin refs/heads/main:refs/remotes/origin/main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            git push origin HEAD:refs/heads/main
+            echo "Fast-forwarded main to $(git rev-parse --short HEAD)"
+          else
+            echo "::notice::origin/main is not an ancestor of ${GITHUB_REF_NAME}; skipping main fast-forward"
+          fi

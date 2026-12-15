@@ -156,3 +156,23 @@ gradle-app.setting
 # Let's NOT commit Starsector's jar files...
 starfarer-api-1.0.jar
 starfarer-api-1.0-sources.jar
+
+# Release zips and CI notes (release.py)
+/release/
+release-notes.md
+__pycache__/
+
+# Release zips and CI notes (release.py)
+/release/
+release-notes.md
+__pycache__/
+
+# Release zips and CI notes (release.py)
+/release/
+release-notes.md
+__pycache__/
+
+# Release zips and CI notes (release.py)
+/release/
+release-notes.md
+__pycache__/
