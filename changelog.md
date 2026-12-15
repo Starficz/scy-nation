@@ -71,6 +71,7 @@ making them much more reliable, visually cleaner, and properly scaling with miss
 - Fixed Nano-needle Minigun spin preservation, barrel animation, beam cutoff, and spin audio via PatchLib
 - Fixed refit screen displaying half shield arc for twin-shield system ships
 - Fixed Phase Torpedo static precision-range bug that degraded accuracy over repeated launches
+- Fixed rare `NullPointerException` in missile AIs when a missile's source weapon is null (e.g. scripted/modded launches)
 - Reduced per-frame combat allocations across Scy plugins, weapon effects, and AI scripts for better performance in large battles
 - Updated Tisiphone and Interception Gun descriptions to match their current behavior
 

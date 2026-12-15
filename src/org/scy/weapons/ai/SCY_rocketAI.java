@@ -35,7 +35,9 @@ public class SCY_rocketAI implements MissileAIPlugin, GuidedMissileAI {
 
     this.missile = missile;
     MAX_SPEED = missile.getMaxSpeed();
-    if (missile.getSource().getVariant().getHullMods().contains("eccm")) {
+    if (missile.getSource() != null
+        && missile.getSource().getVariant() != null
+        && missile.getSource().getVariant().getHullMods().contains("eccm")) {
       eccm = 1;
     }
   }
@@ -58,12 +60,18 @@ public class SCY_rocketAI implements MissileAIPlugin, GuidedMissileAI {
     if (launch) {
       launch = false;
         int SEARCH_CONE = 120;
+        int searchRange =
+            missile.getWeapon() != null
+                ? (int) missile.getWeapon().getRange()
+                : (missile.getWeaponSpec() != null
+                    ? (int) missile.getWeaponSpec().getMaxRange()
+                    : (int) missile.getMaxRange());
         setTarget(
           MagicTargeting.pickMissileTarget(
               missile,
               MagicTargeting.targetSeeking.NO_RANDOM,
-              (int) missile.getWeapon().getRange(),
-                  SEARCH_CONE,
+              searchRange,
+              SEARCH_CONE,
               0,
               1,
               1,

@@ -53,7 +53,9 @@ public class SCY_laserTorpedoAI implements MissileAIPlugin, GuidedMissileAI {
     MAX_SPEED = missile.getMaxSpeed();
     TYPE = missile.getDamageType();
     spreadangle = MathUtils.getRandomNumberInRange(-45, 45);
-    if (missile.getSource().getVariant().getHullMods().contains("advancedoptics")) {
+    if (missile.getSource() != null
+        && missile.getSource().getVariant() != null
+        && missile.getSource().getVariant().getHullMods().contains("advancedoptics")) {
       beamRange = 800;
     }
 
@@ -69,7 +71,9 @@ public class SCY_laserTorpedoAI implements MissileAIPlugin, GuidedMissileAI {
 
     missile.setDamageAmount(missile.getBaseDamageAmount() * 0.5f);
 
-    if (missile.getSource().getVariant().getHullMods().contains("eccm")) {
+    if (missile.getSource() != null
+        && missile.getSource().getVariant() != null
+        && missile.getSource().getVariant().getHullMods().contains("eccm")) {
       eccm = 1;
     }
     OFFSET = (float) (Math.random() * MathUtils.FPI * 2);
@@ -99,12 +103,18 @@ public class SCY_laserTorpedoAI implements MissileAIPlugin, GuidedMissileAI {
         || !engine.isEntityInPlay(target)
         || target.getCollisionClass() == CollisionClass.NONE) {
       int SEARCH_CONE = 360;
+      int searchRange =
+          missile.getWeapon() != null
+              ? (int) missile.getWeapon().getRange()
+              : (missile.getWeaponSpec() != null
+                  ? (int) missile.getWeaponSpec().getMaxRange()
+                  : (int) missile.getMaxRange());
       setTarget(
           MagicTargeting.pickMissileTarget(
               missile,
               MagicTargeting.targetSeeking.NO_RANDOM,
-              (int) missile.getWeapon().getRange(),
-                  SEARCH_CONE,
+              searchRange,
+              SEARCH_CONE,
               0,
               1,
               1,
