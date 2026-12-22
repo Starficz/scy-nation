@@ -1,3 +1,8 @@
+## Version 1.12.2
+- Fixed Orthrus mounted and built-in weapons displaying as `(Empty)` with no tooltips in the Refit screen
+- Fixed the legacy `SCY_orthrus_combat` variant having no weapons fitted
+- Fixed minor data typos in `SCY_scpb` autofit tags, `SCY_mrm3.wpn`, and `SCY.faction`
+
 ## Version 1.12.1
 - Fixed modular armor HUD paperdolls not working with Fast Rendering
 - Reworked modular armor HUD paperdolls to match vanilla's damage grid texture while keeping HP color coding
