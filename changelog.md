@@ -1,3 +1,8 @@
+## Version 1.12.1
+- Fixed modular armor HUD paperdolls not working with Fast Rendering
+- Reworked modular armor HUD paperdolls to match vanilla's damage grid texture while keeping HP color coding
+- Centered and scaled modular ship paperdolls to their full hull + module bounds
+
 ## Version 1.12.0
 ### New Ship
 - Orthrus-Class Battlecruiser
