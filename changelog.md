@@ -66,7 +66,7 @@ making them much more reliable, visually cleaner, and properly scaling with miss
 
 ###  Bugfixes/Misc
 - Updated for Starsector 0.98.5a (including `salMult` support in `ship_data.csv` and `MODULE` hint on Khalkotauroi power modules)
-- Migrated armor module explosion occlusion, enhanced armor behavior, and combat paperdolls to MagicLib 1.6.3
+- Migrated armor module explosion occlusion, enhanced armor behavior, and combat paperdolls to MagicLib 1.6.4
 - Added smooth anti-aliased HUD paperdoll cutouts for modular armor ships via PatchLib
 - Fixed Nano-needle Minigun spin preservation, barrel animation, beam cutoff, and spin audio via PatchLib
 - Fixed refit screen displaying half shield arc for twin-shield system ships

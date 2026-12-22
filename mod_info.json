@@ -13,7 +13,7 @@
         {
             "id": "MagicLib",
             "name": "MagicLib",
-            "version": {"major": "1", "minor": "6", "patch": "3"}
+            "version": {"major": "1", "minor": "6", "patch": "4"}
         },
         {
             "id": "patchlib",
