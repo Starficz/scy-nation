@@ -12,12 +12,30 @@ import patchlib.api.patch.Patch;
 import patchlib.api.query.MethodQuery;
 import patchlib.api.spec.MethodQuerySpec;
 
+import java.util.Set;
+
 /**
- * Isolates WeaponSlot instances constructed for SCY_orthrus weapons so ArmorSwitchStats can
- * dynamically adjust per-ship weapon angles and arcs without mutating the shared ShipHullSpecAPI.
+ * Isolates WeaponSlot instances constructed for SCY_orthrus's 5 ArmorSwitchStats-mutated weapons
+ * so ArmorSwitchStats can dynamically adjust per-ship weapon angles and arcs without mutating
+ * the shared ShipHullSpecAPI.
+ *
+ * Non-mutated slots (MISSILE, WS 001..007, decoratives) keep the shared hull-spec slot instance.
+ * Paired with OrthrusFindModulePatch so Refit's Ship#findModule(slot) lookup still resolves
+ * weapons mounted in the 5 isolated slots.
  */
 @Patch(target = @ClassMatch(subtype = WeaponAPI.class))
 public class OrthrusSlotIsolationPatch {
+
+    private static final String ORTHRUS_HULL_ID = "SCY_orthrus";
+
+    // Exact 5 slots mutated by ArmorSwitchStats#targetStates.
+    private static final Set<String> ISOLATED_SLOT_IDS = Set.of(
+        "BOT_LARGE",
+        "TOP_LARGE",
+        "TOP_MID",
+        "TOP_BOT_SMALL",
+        "TOP_TOP_SMALL"
+    );
 
     // 0.98.5a-RC4: com.fs.starfarer.loading.specs.voidsuper#clone() (implements WeaponSlotAPI, Cloneable)
     private static final MethodQuerySpec CLONE_SLOT = MethodQuery.create()
@@ -30,10 +48,11 @@ public class OrthrusSlotIsolationPatch {
     public static void beforeWeaponConstruct(BeforeContext context) {
         Object shipArg = context.getArg(2);
         if (!(shipArg instanceof ShipAPI ship)) return;
-        if (ship.getHullSpec() == null || !"SCY_orthrus".equals(ship.getHullSpec().getBaseHullId())) return;
+        if (ship.getHullSpec() == null || !ORTHRUS_HULL_ID.equals(ship.getHullSpec().getBaseHullId())) return;
 
         Object slotArg = context.getArg(1);
-        if (!(slotArg instanceof WeaponSlotAPI)) return;
+        if (!(slotArg instanceof WeaponSlotAPI slot)) return;
+        if (!ISOLATED_SLOT_IDS.contains(slot.getId())) return;
 
         if (context.hasMethod(CLONE_SLOT, slotArg)) {
             Object clonedSlot = context.getMethod(CLONE_SLOT, slotArg).call();
