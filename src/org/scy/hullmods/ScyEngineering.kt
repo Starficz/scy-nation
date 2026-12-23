@@ -16,6 +16,7 @@ import org.magiclib.subsystems.MagicSubsystemsManager.addSubsystemToShip
 import org.magiclib.util.MagicIncompatibleHullmods
 import org.scy.*
 import org.scy.subsystems.EngineJumpstart
+import org.scy.weapons.SCY_aerospikeEffect
 import java.util.HashMap
 import kotlin.math.max
 import kotlin.math.min
@@ -56,6 +57,7 @@ class ScyEngineering: BaseHullMod() {
         }
 
         ship.mutableStats.ventRateMult.modifyPercent(id, ship.variant.numFluxCapacitors * VENTING_BONUS[ship.hullSize]!!)
+        SCY_aerospikeEffect.applyStaticIdle(ship)
     }
 
     override fun applyEffectsAfterShipAddedToCombatEngine(ship: ShipAPI, id: String?) {

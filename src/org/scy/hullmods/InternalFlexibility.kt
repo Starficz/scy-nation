@@ -29,7 +29,7 @@ class InternalFlexibility : BaseHullMod() {
         val activeHighlightColor = Misc.getHighlightColor()
 
         tooltip.addSectionHeading("Oversized Turret Gyros", activeHeaderTextColor, activeHeaderBannerColor, Alignment.MID, headingPad)
-        tooltip.beginImageWithText(Global.getSettings().getSpriteName("hullmodHeaders", "SCY_flux"), imageHeight)
+        tooltip.beginImageWithText(Global.getSettings().getSpriteName("hullmodHeaders", "SCY_gyros"), imageHeight)
             .apply {
                 addPara("By default, much of the internals are taken up by massive turret gyros.", listPad)
                 addPara("Without a %s, increases the turn rate of all turrets by %s.",
@@ -38,7 +38,7 @@ class InternalFlexibility : BaseHullMod() {
         tooltip.addImageWithText(underHeadingPad)
 
         tooltip.addSectionHeading("Expanded Hangars", activeHeaderTextColor, activeHeaderBannerColor, Alignment.MID, headingPad)
-        tooltip.beginImageWithText(Global.getSettings().getSpriteName("hullmodHeaders", "SCY_flux"), imageHeight)
+        tooltip.beginImageWithText(Global.getSettings().getSpriteName("hullmodHeaders", "SCY_hangar"), imageHeight)
             .apply {
                 addPara("Swapping gyros for extra nanoforges allows a %s to be installed despite the existing fighter bay, increasing the total fighter bays to %s while negating most downsides.", listPad, activeTextColor, activeHighlightColor, "Converted Hangar", "2")
             }

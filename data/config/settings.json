@@ -45,7 +45,9 @@
         },
         "hullmodHeaders": {
             "SCY_engines": "graphics/SCY/icons/hullmodHeaders/scy_engine_tooltip_quack.png",
-            "SCY_flux": "graphics/SCY/icons/hullmodHeaders/scy_fluxcoils_quack_64.png"
+            "SCY_flux": "graphics/SCY/icons/hullmodHeaders/scy_fluxcoils_quack_64.png",
+            "SCY_gyros": "graphics/SCY/icons/hullmodHeaders/scy_advanced_turret_gyros_64.png",
+            "SCY_hangar": "graphics/SCY/icons/hullmodHeaders/scy_converted_hangar_64.png"
         },
         "muzzle":{
             "SCY_minigun3_01":"graphics/SCY/weapons/SCY_minigun3/SCY_minigun3M_00.png",
