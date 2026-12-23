@@ -1,7 +1,10 @@
+## Version 1.12.3
+- Added static idle aerospike engine flames to Refit and Fleet/Codex/Market ship cards (hidden on disabled/salvage hulls)
+- Added custom tooltip artwork for the Orthrus's Internal Flexibility hullmod
+
 ## Version 1.12.2
-- Fixed Orthrus mounted and built-in weapons displaying as `(Empty)` with no tooltips in the Refit screen
-- Fixed the legacy `SCY_orthrus_combat` variant having no weapons fitted
-- Fixed minor data typos in `SCY_scpb` autofit tags, `SCY_mrm3.wpn`, and `SCY.faction`
+- Fixed Orthrus weapons showing as `(Empty)` in Refit and fitted missing weapons on its legacy variant
+- Fixed minor weapon and faction data typos
 
 ## Version 1.12.1
 - Fixed modular armor HUD paperdolls not working with Fast Rendering
