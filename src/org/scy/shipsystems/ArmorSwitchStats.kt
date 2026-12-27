@@ -18,6 +18,7 @@ import org.scy.ReflectionUtils.getMethodsMatching
 import org.scy.ReflectionUtils.invoke
 import org.scy.ReflectionUtils.set
 import org.scy.hullmods.SCY_armorChild
+import org.scy.patches.ModuleRenderOrderPatch
 import kotlin.math.roundToInt
 import java.util.HashMap
 
@@ -183,11 +184,16 @@ class ArmorSwitchStats : BaseShipSystemScript() {
                 else -> (armorAnimationLevel * (frames - 2)).toInt().coerceIn(0, frames - 3) + 1
             }
 
-            // make module collidable / non collidable, and render at the correct layers
+            // make module collidable / non collidable, and render at the correct depth via ModuleRenderOrderPatch
             if (animationFrame >= 3) {
                 if (armorModule.collisionClass != CollisionClass.SHIP) {
                     armorModule.collisionClass = CollisionClass.SHIP
-                    armorModule.layer = CombatEngineLayers.CONTRAILS_LAYER
+                }
+                if (armorModule.hasTag(ModuleRenderOrderPatch.TAG_RENDER_BELOW_PARENT_WEAPONS)) {
+                    armorModule.removeTag(ModuleRenderOrderPatch.TAG_RENDER_BELOW_PARENT_WEAPONS)
+                }
+                if (armorModule.layer != CombatEngineLayers.FRIGATES_LAYER) {
+                    armorModule.layer = CombatEngineLayers.FRIGATES_LAYER
                     engine.invoke("getRenderer")?.invoke("recompile", armorModule)
                 }
             } else {
@@ -196,28 +202,37 @@ class ArmorSwitchStats : BaseShipSystemScript() {
                 }
 
                 if (ship.fluxTracker.isVenting) {
+                    if (armorModule.hasTag(ModuleRenderOrderPatch.TAG_RENDER_BELOW_PARENT_WEAPONS)) {
+                        armorModule.removeTag(ModuleRenderOrderPatch.TAG_RENDER_BELOW_PARENT_WEAPONS)
+                    }
                     if (armorModule.layer != CombatEngineLayers.ASTEROIDS_LAYER) {
                         armorModule.layer = CombatEngineLayers.ASTEROIDS_LAYER
                         engine.invoke("getRenderer")?.invoke("recompile", armorModule)
                     }
-                } else if (armorModule.layer != CombatEngineLayers.FRIGATES_LAYER) {
-                    armorModule.layer = CombatEngineLayers.FRIGATES_LAYER
-                    engine.invoke("getRenderer")?.invoke("recompile", armorModule)
+                } else {
+                    if (!armorModule.hasTag(ModuleRenderOrderPatch.TAG_RENDER_BELOW_PARENT_WEAPONS)) {
+                        armorModule.addTag(ModuleRenderOrderPatch.TAG_RENDER_BELOW_PARENT_WEAPONS)
+                    }
+                    if (armorModule.layer != CombatEngineLayers.FRIGATES_LAYER) {
+                        armorModule.layer = CombatEngineLayers.FRIGATES_LAYER
+                        engine.invoke("getRenderer")?.invoke("recompile", armorModule)
+                    }
                 }
             }
 
             // animate the module sprite
             if (currentFrame != animationFrame) {
                 armorModule.setSprite("orthrus_armor", "SCY_orthrus_armor_$animationFrame")
-                decalManager.update(armorModule, -DECAL_SHIFTS[animationFrame].toFloat(), 0f)
                 currentFrame = animationFrame
             }
+            decalManager.update(armorModule, -DECAL_SHIFTS[animationFrame].toFloat(), 0f)
         }
 
         // Limit/unlimit the arcs of the weapons (runs even after armor detachment so arcs always restore).
         // AimTracker smoothly interpolates physical turret rotation for all ships; for AI-controlled ships,
         // slot angle/arc snap cleanly at 0.5 so vanilla broadside solver V never samples halfway transition arcs.
-        val isAIControlled = engine.playerShip !== ship || engine.isUIAutopilotOn
+        // CombatEngine.isUIAutopilotOn() is inverted in vanilla Starsector; ship.shipAI is null iff player is in manual control.
+        val isAIControlled = ship.shipAI != null
         val snapUp = weaponSlotAnimationLevel >= 0.5f
         val animChanged = weaponSlotAnimationLevel != lastWeaponAnimLevel
         val slotChanged = if (isAIControlled) {

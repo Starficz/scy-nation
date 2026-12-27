@@ -349,7 +349,9 @@ class ScyEngineering: BaseHullMod() {
             val engine = Global.getCombatEngine() ?: return
             if (engine.isPaused || ship.parentStation != null || ship.fluxTracker.isOverloadedOrVenting) return
             if (ship.controlsLocked() || ship.travelDrive?.isActive == true) return
-            if (engine.playerShip === ship && !engine.isUIAutopilotOn) return
+            // CombatEngine.isUIAutopilotOn() is inverted in vanilla Starsector (!combatState.isAutopilotOn());
+            // CombatState sets ship.shipAI to null under manual player control and assigns a ShipAIPlugin on autopilot.
+            if (ship.shipAI == null) return
             if (!ship.isAlive || !engine.isEntityInPlay(ship)) return
 
             // Check faster when high flux so sudden burst spikes don't overload us between ticks.

@@ -1,10 +1,6 @@
 id,paintjobFamilies,weaponIds,spriteMap
 #decos,,,
 SCY_bluesky_orthrus_missile,Bluesky,SCY_mrm3,graphics/SCY/weapons/SCY_orthrus_launcher.png -> graphics/bluesky/weapons/SCY_orthrus_launcher.png
-SCY_bluesky_lion_armor_deco_FL,Bluesky,SCY_WWlionAFL,graphics/SCY/ships/SCY_nemeanLion_armorFrontLeft.png -> graphics/bluesky/ships/SCY_nemeanLion_armorFrontLeft.png
-SCY_bluesky_lion_armor_deco_FR,Bluesky,SCY_WWlionAFR,graphics/SCY/ships/SCY_nemeanLion_armorFrontRight.png -> graphics/bluesky/ships/SCY_nemeanLion_armorFrontRight.png
-SCY_bluesky_lion_armor_deco_RL,Bluesky,SCY_WWlionARL,graphics/SCY/ships/SCY_nemeanLion_armorRearLeft.png -> graphics/bluesky/ships/SCY_nemeanLion_armorRearLeft.png
-SCY_bluesky_lion_armor_deco_RR,Bluesky,SCY_WWlionARR,graphics/SCY/ships/SCY_nemeanLion_armorRearRight.png -> graphics/bluesky/ships/SCY_nemeanLion_armorRearRight.png
 SCY_bluesky_keto_gun_patch,Bluesky,SCY_WketoAMaskL,graphics/SCY/ships/deco/SCY_keto_patchGun.png -> graphics/bluesky/ships/deco/SCY_keto_patchGun.png
 SCY_bluesky_keto_flightdeck_patch,Bluesky,SCY_WketoAMaskR,graphics/SCY/ships/deco/SCY_keto_patchFlightdeck.png -> graphics/bluesky/ships/deco/SCY_keto_patchFlightdeck.png
 SCY_bluesky_siren_door_FL,Bluesky,SCY_XXsirenDoorFL,graphics/SCY/ships/deco/SCY_siren_doorFrontLeft.png -> graphics/bluesky/ships/deco/SCY_siren_doorFrontLeft.png

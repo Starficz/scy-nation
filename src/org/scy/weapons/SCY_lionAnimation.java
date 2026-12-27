@@ -6,7 +6,6 @@ import com.fs.starfarer.api.combat.CombatEngineAPI;
 import com.fs.starfarer.api.combat.EveryFrameWeaponEffectPlugin;
 import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.combat.WeaponAPI;
-import com.fs.starfarer.api.graphics.SpriteAPI;
 import org.apache.log4j.Logger;
 import org.scy.hullmods.SCY_armorChild;
 import org.magiclib.util.MagicAnim;
@@ -17,16 +16,12 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
 
   private final Logger log = Global.getLogger(SCY_lionAnimation.class);
   private final String ID = "lion_hide";
-  private boolean activation = false, runOnce = false;
-  //    private ShipSystemAPI system;
+  private boolean activation = false, modulesDetected = false;
   private ShipAPI SHIP;
-  private float TimeDoors = 1, delay = 0;
-  private SpriteAPI DFL, DFR, DRL, DRR;
-  private WeaponAPI WFL, WFR, WRL, WRR;
+  private float TimeDoors = 1;
   private ShipAPI MFL, MFR, MRL, MRR;
   private boolean FL = false, FR = false, RL = false, RR = false, damageResist = true;
-  private float dfX, dfY, drX, drY, DirDoors = 1;
-  private boolean weaponLocked = false;
+  private float DirDoors = 1;
 
   @Override
   public void advance(float amount, CombatEngineAPI engine, WeaponAPI weapon) {
@@ -35,110 +30,74 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
       return;
     }
 
-    if (!runOnce) {
-      runOnce = true;
+    if (SHIP == null) {
       SHIP = weapon.getShip();
-      //            system=SHIP.getSystem();
-
-      if (SHIP.getOriginalOwner() != 0) {
-        delay = 2.1f;
-      }
-
-      log.info("Nemean Lion deco detection");
-      // get the corresponding deco weapons
-      for (WeaponAPI w : SHIP.getAllWeapons()) {
-        switch (w.getSlot().getId()) {
-          case "D_FL":
-            WFL = w;
-            DFL = WFL.getSprite();
-            dfX = DFL.getCenterX();
-            dfY = DFL.getCenterY();
-            log.info("Front Left deco: " + WFL.getId());
-            break;
-          case "D_FR":
-            WFR = w;
-            DFR = WFR.getSprite();
-            log.info("Front Right deco: " + WFR.getId());
-            break;
-          case "D_RL":
-            WRL = w;
-            DRL = WRL.getSprite();
-            drX = DRL.getCenterX();
-            drY = DRL.getCenterY();
-            log.info("Rear Left deco: " + WRL.getId());
-            break;
-          case "D_RR":
-            WRR = w;
-            DRR = WRR.getSprite();
-            log.info("Rear Right deco: " + WRR.getId());
-            break;
-        }
-      }
-      return;
     }
 
-    if (delay >= 0) {
-      delay -= amount;
-      if (delay <= 0) {
+    if (!modulesDetected) {
+      if (!SHIP.getChildModulesCopy().isEmpty()) {
+        modulesDetected = true;
         log.info("Nemean Lion modules detection");
-        // get the modules as ship
-        if (!SHIP.getChildModulesCopy().isEmpty()) {
-          for (ShipAPI m : SHIP.getChildModulesCopy()) {
-            switch (m.getStationSlot().getId()) {
-              case "M_FL":
-                MFL = m;
-                FL = true;
-                log.info("Front Left module: " + m.getHullSpec().getHullId());
-                break;
-              case "M_FR":
-                MFR = m;
-                FR = true;
-                log.info("Front Right module: " + m.getHullSpec().getHullId());
-                break;
-              case "M_RL":
-                MRL = m;
-                RL = true;
-                log.info("Rear Left module: " + m.getHullSpec().getHullId());
-                break;
-              case "M_RR":
-                MRR = m;
-                RR = true;
-                log.info("Rear Right module: " + m.getHullSpec().getHullId());
-                break;
-            }
+        for (ShipAPI m : SHIP.getChildModulesCopy()) {
+          if (m.getStationSlot() == null) continue;
+          switch (m.getStationSlot().getId()) {
+            case "M_FL":
+              MFL = m;
+              FL = true;
+              log.info("Front Left module: " + m.getHullSpec().getHullId());
+              break;
+            case "M_FR":
+              MFR = m;
+              FR = true;
+              log.info("Front Right module: " + m.getHullSpec().getHullId());
+              break;
+            case "M_RL":
+              MRL = m;
+              RL = true;
+              log.info("Rear Left module: " + m.getHullSpec().getHullId());
+              break;
+            case "M_RR":
+              MRR = m;
+              RR = true;
+              log.info("Rear Right module: " + m.getHullSpec().getHullId());
+              break;
           }
-        } else {
-          log.info("No module detected.");
         }
+      } else {
+        return;
       }
-      return;
     }
-    Color tranparent = new Color(0, 0, 0, 0);
-    // check if the modules are alive and hide the deco weapon otherwise
+
+    // check if the modules are still alive
     if (FL && !SCY_armorChild.isModuleAlive(MFL)) {
-      DFL.setColor(tranparent);
       FL = false;
       log.info("Front Left module absent");
     }
     if (FR && !SCY_armorChild.isModuleAlive(MFR)) {
-      DFR.setColor(tranparent);
       FR = false;
       log.info("Front Right module absent");
     }
     if (RL && !SCY_armorChild.isModuleAlive(MRL)) {
-      DRL.setColor(tranparent);
       RL = false;
       log.info("Rear Left module absent");
     }
     if (RR && !SCY_armorChild.isModuleAlive(MRR)) {
-      DRR.setColor(tranparent);
       RR = false;
       log.info("Rear Right module absent");
     }
 
+    if (!SHIP.isAlive() || SHIP.isHulk() || (!FL && !FR && !RL && !RR)) {
+      if (damageResist) {
+        damageResist = false;
+        if (MFL != null) MFL.getMutableStats().getArmorDamageTakenMult().unmodify(ID);
+        if (MFR != null) MFR.getMutableStats().getArmorDamageTakenMult().unmodify(ID);
+        if (MRL != null) MRL.getMutableStats().getArmorDamageTakenMult().unmodify(ID);
+        if (MRR != null) MRR.getMutableStats().getArmorDamageTakenMult().unmodify(ID);
+      }
+      return;
+    }
+
     // activate the closing animation
-    //        if((system.isChargeup() || system.isOn()) ||
-    // SHIP.getFluxTracker().isOverloadedOrVenting() || SHIP.getTravelDrive().isActive()){
     if (SHIP.isHoldFire()
         || SHIP.isHoldFireOneFrame()
         || (SHIP.getFluxTracker().isOverloadedOrVenting() && (SHIP.getFluxTracker().getTimeToVent() > 1f || SHIP.getFluxTracker().getOverloadTimeRemaining() > 1f))
@@ -148,7 +107,6 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
         DirDoors = 0.5f;
         Global.getSoundPlayer()
             .playSound("SCY_NL_close", 1, 1, SHIP.getLocation(), SHIP.getVelocity());
-        weaponLocked = true;
       }
     } else if (!activation) {
       activation = true;
@@ -168,10 +126,9 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
       } else if (TimeDoors < 0) {
         TimeDoors = 0;
         DirDoors = 0;
-        weaponLocked = false;
       }
 
-      // apply the animation to the relevant modules and deco weapons
+      // apply the animation directly to the real armor modules
       int offsetFY = -22;
       int offsetFX = -7;
       if (FL) {
@@ -179,10 +136,6 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
             .set(
                 -(MagicAnim.smoothNormalizeRange(TimeDoors, 0.25f, 1f) * offsetFX),
                 -(MagicAnim.smoothNormalizeRange(TimeDoors, 0, 0.75f) * offsetFY));
-
-        DFL.setCenter(
-            dfX + (MagicAnim.smoothNormalizeRange(TimeDoors, 0, 0.75f) * offsetFY),
-            dfY - (MagicAnim.smoothNormalizeRange(TimeDoors, 0.25f, 1f) * offsetFX));
       }
 
       if (FR) {
@@ -190,10 +143,6 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
             .set(
                 -(MagicAnim.smoothNormalizeRange(TimeDoors, 0.25f, 1f) * offsetFX),
                 (MagicAnim.smoothNormalizeRange(TimeDoors, 0, 0.75f) * offsetFY));
-
-        DFR.setCenter(
-            dfX - (MagicAnim.smoothNormalizeRange(TimeDoors, 0, 0.75f) * offsetFY),
-            dfY - (MagicAnim.smoothNormalizeRange(TimeDoors, 0.25f, 1f) * offsetFX));
       }
 
       int offsetRY = -6;
@@ -203,10 +152,6 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
             .set(
                 -(MagicAnim.smoothNormalizeRange(TimeDoors, 0.25f, 1f) * offsetRX),
                 -(MagicAnim.smoothNormalizeRange(TimeDoors, 0, 0.75f) * offsetRY));
-
-        DRL.setCenter(
-            drX + (MagicAnim.smoothNormalizeRange(TimeDoors, 0, 0.75f) * offsetRY),
-            drY - (MagicAnim.smoothNormalizeRange(TimeDoors, 0.25f, 1f) * offsetRX));
       }
 
       if (RR) {
@@ -214,10 +159,6 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
             .set(
                 -(MagicAnim.smoothNormalizeRange(TimeDoors, 0.25f, 1f) * offsetRX),
                 (MagicAnim.smoothNormalizeRange(TimeDoors, 0, 0.75f) * offsetRY));
-
-        DRR.setCenter(
-            drX - (MagicAnim.smoothNormalizeRange(TimeDoors, 0, 0.75f) * offsetRY),
-            drY - (MagicAnim.smoothNormalizeRange(TimeDoors, 0.25f, 1f) * offsetRX));
       }
     }
 
@@ -238,23 +179,26 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
           MRR.getMutableStats().getArmorDamageTakenMult().unmodify(ID);
         }
       } else {
-        // add damage reduction
+        // add damage reduction (ramps smoothly from 0% open to 25% closed)
         damageResist = true;
+        float armorDamageMult = 1f - 0.25f * TimeDoors;
+        float jitterIntensity = 0.35f * TimeDoors;
+        float jitterRange = 36f * TimeDoors;
         if (FL) {
-          MFL.getMutableStats().getArmorDamageTakenMult().modifyMult(ID, 0.75f * TimeDoors);
-          MFL.setJitter(SHIP, Color.cyan, 0.25f * TimeDoors, 5, 50 * TimeDoors);
+          MFL.getMutableStats().getArmorDamageTakenMult().modifyMult(ID, armorDamageMult);
+          MFL.setJitterUnder(SHIP, Color.cyan, jitterIntensity, 5, jitterRange);
         }
         if (FR) {
-          MFR.getMutableStats().getArmorDamageTakenMult().modifyMult(ID, 0.75f * TimeDoors);
-          MFR.setJitter(SHIP, Color.cyan, 0.25f * TimeDoors, 5, 50 * TimeDoors);
+          MFR.getMutableStats().getArmorDamageTakenMult().modifyMult(ID, armorDamageMult);
+          MFR.setJitterUnder(SHIP, Color.cyan, jitterIntensity, 5, jitterRange);
         }
         if (RL) {
-          MRL.getMutableStats().getArmorDamageTakenMult().modifyMult(ID, 0.75f * TimeDoors);
-          MRL.setJitter(SHIP, Color.cyan, 0.25f * TimeDoors, 5, 50 * TimeDoors);
+          MRL.getMutableStats().getArmorDamageTakenMult().modifyMult(ID, armorDamageMult);
+          MRL.setJitterUnder(SHIP, Color.cyan, jitterIntensity, 5, jitterRange);
         }
         if (RR) {
-          MRR.getMutableStats().getArmorDamageTakenMult().modifyMult(ID, 0.75f * TimeDoors);
-          MRR.setJitter(SHIP, Color.cyan, 0.25f * TimeDoors, 5, 50 * TimeDoors);
+          MRR.getMutableStats().getArmorDamageTakenMult().modifyMult(ID, armorDamageMult);
+          MRR.setJitterUnder(SHIP, Color.cyan, jitterIntensity, 5, jitterRange);
         }
       }
 
@@ -273,12 +217,6 @@ public class SCY_lionAnimation implements EveryFrameWeaponEffectPlugin {
       if (RR) {
         MRR.getMutableStats().getArmorDamageTakenMult().unmodify(ID);
       }
-    }
-
-    if(weaponLocked){
-      SHIP.getAllWeapons().forEach(potentialWeapon -> {
-        if(potentialWeapon.getSize() == WeaponAPI.WeaponSize.LARGE) potentialWeapon.isForceNoFireOneFrame();
-      });
     }
   }
 }

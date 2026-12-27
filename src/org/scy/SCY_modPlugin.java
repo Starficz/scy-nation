@@ -7,8 +7,14 @@ import com.fs.starfarer.api.campaign.BaseCampaignEventListener;
 import com.fs.starfarer.api.campaign.BattleAPI;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
 import com.fs.starfarer.api.campaign.CampaignPlugin;
+import com.fs.starfarer.api.campaign.CargoAPI;
+import com.fs.starfarer.api.campaign.FleetDataAPI;
+import com.fs.starfarer.api.campaign.LocationAPI;
 import com.fs.starfarer.api.campaign.RepLevel;
+import com.fs.starfarer.api.campaign.SectorAPI;
+import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
+import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
 import com.fs.starfarer.api.characters.FullName;
 import com.fs.starfarer.api.characters.PersonAPI;
 import com.fs.starfarer.api.combat.AutofireAIPlugin;
@@ -16,9 +22,14 @@ import com.fs.starfarer.api.combat.EngagementResultAPI;
 import com.fs.starfarer.api.combat.MissileAIPlugin;
 import com.fs.starfarer.api.combat.MissileAPI;
 import com.fs.starfarer.api.combat.ShipAPI;
+import com.fs.starfarer.api.combat.ShipVariantAPI;
 import com.fs.starfarer.api.combat.WeaponAPI;
+import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Ranks;
 import com.fs.starfarer.api.impl.campaign.ids.Skills;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import exerelin.campaign.SectorManager;
 import org.dark.shaders.light.LightData;
 import org.dark.shaders.util.ShaderLib;
@@ -182,6 +193,115 @@ public class SCY_modPlugin extends BaseModPlugin {
         }
     }
 
+    private static final String NEMEAN_LION_HULL_ID = "SCY_nemeanlion";
+    private static final String[] LEGACY_LION_DECO_SLOTS = {"D_FL", "D_FR", "D_RL", "D_RR"};
+    private static final String LEGACY_LION_DECO_PREFIX = "SCY_WWlionA";
+
+    private static void scrubLegacyNemeanLionDecoSlots() {
+        SectorAPI sector = Global.getSector();
+        if (sector == null) return;
+
+        CampaignFleetAPI playerFleet = sector.getPlayerFleet();
+        if (playerFleet != null) {
+            scrubLegacyNemeanLionFleetData(playerFleet.getFleetData());
+            if (playerFleet.getCargo() != null) {
+                scrubLegacyNemeanLionFleetData(playerFleet.getCargo().getMothballedShips());
+            }
+        }
+
+        Set<MarketAPI> visitedMarkets = new HashSet<>();
+        List<LocationAPI> locations = sector.getAllLocations();
+        if (locations != null) {
+            for (LocationAPI loc : locations) {
+                if (loc == null) continue;
+                List<CampaignFleetAPI> fleets = loc.getFleets();
+                if (fleets != null) {
+                    for (CampaignFleetAPI fleet : fleets) {
+                        if (fleet == null) continue;
+                        scrubLegacyNemeanLionFleetData(fleet.getFleetData());
+                        if (fleet.getCargo() != null) {
+                            scrubLegacyNemeanLionFleetData(fleet.getCargo().getMothballedShips());
+                        }
+                    }
+                }
+                List<SectorEntityToken> entities = loc.getAllEntities();
+                if (entities != null) {
+                    for (SectorEntityToken entity : entities) {
+                        if (entity == null) continue;
+                        MarketAPI market = entity.getMarket();
+                        if (market != null && visitedMarkets.add(market)) {
+                            scrubLegacyNemeanLionMarket(market);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (sector.getEconomy() != null && sector.getEconomy().getMarketsCopy() != null) {
+            for (MarketAPI market : sector.getEconomy().getMarketsCopy()) {
+                if (market != null && visitedMarkets.add(market)) {
+                    scrubLegacyNemeanLionMarket(market);
+                }
+            }
+        }
+
+        if (sector.getAutofitVariants() != null) {
+            List<ShipVariantAPI> autofitTargets =
+                    sector.getAutofitVariants().getTargetVariants(NEMEAN_LION_HULL_ID);
+            if (autofitTargets != null) {
+                for (ShipVariantAPI variant : autofitTargets) {
+                    scrubLegacyNemeanLionVariant(variant);
+                }
+            }
+        }
+
+        List<String> registeredVariantIds =
+                Global.getSettings().getHullIdToVariantListMap().get(NEMEAN_LION_HULL_ID);
+        if (registeredVariantIds != null) {
+            for (String variantId : registeredVariantIds) {
+                if (variantId != null && Global.getSettings().doesVariantExist(variantId)) {
+                    scrubLegacyNemeanLionVariant(Global.getSettings().getVariant(variantId));
+                }
+            }
+        }
+    }
+
+    private static void scrubLegacyNemeanLionMarket(MarketAPI market) {
+        List<SubmarketAPI> submarkets = market.getSubmarketsCopy();
+        if (submarkets == null) return;
+        for (SubmarketAPI sub : submarkets) {
+            if (sub == null) continue;
+            CargoAPI cargo = sub.getCargoNullOk();
+            if (cargo != null) {
+                scrubLegacyNemeanLionFleetData(cargo.getMothballedShips());
+            }
+        }
+    }
+
+    private static void scrubLegacyNemeanLionFleetData(FleetDataAPI fleetData) {
+        if (fleetData == null) return;
+        List<FleetMemberAPI> members = fleetData.getMembersListCopy();
+        if (members == null) return;
+        for (FleetMemberAPI member : members) {
+            if (member != null) {
+                scrubLegacyNemeanLionVariant(member.getVariant());
+            }
+        }
+    }
+
+    private static void scrubLegacyNemeanLionVariant(ShipVariantAPI variant) {
+        if (variant == null || variant.isStockVariant() || variant.getHullSpec() == null) return;
+        String hullId = variant.getHullSpec().getHullId();
+        String baseHullId = variant.getHullSpec().getBaseHullId();
+        if (!NEMEAN_LION_HULL_ID.equals(hullId) && !NEMEAN_LION_HULL_ID.equals(baseHullId)) return;
+        for (String slotId : LEGACY_LION_DECO_SLOTS) {
+            String weaponId = variant.getWeaponId(slotId);
+            if (weaponId != null && weaponId.startsWith(LEGACY_LION_DECO_PREFIX)) {
+                variant.clearSlot(slotId);
+            }
+        }
+    }
+
     ////////////////////////////////////////
     //                                    //
     //            ON GAME LOAD            //
@@ -195,6 +315,7 @@ public class SCY_modPlugin extends BaseModPlugin {
         Global.getSector().getPlayerFleet().getStats().getDetectedRangeMod().unmodify("SCY_engineering");
         SCY_muzzleFlashesPlugin.cleanSlate();
         SCY_projectilesEffectPlugin.cleanSlate();
+        scrubLegacyNemeanLionDecoSlots();
         if (!haveNexerelin || SectorManager.getManager().isCorvusMode()) {
             if (!Global.getSector().getMemoryWithoutUpdate().contains(MEMKEY_INTIALIZED)) {
                 addToOngoingGame();

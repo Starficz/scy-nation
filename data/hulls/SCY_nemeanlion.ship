@@ -29,10 +29,6 @@
         "C_HEAT_CENTER": "SCY_XcruiserHeat",
         "C_HEAT_LEFT": "SCY_XcruiserHeat_noScript",
         "C_HEAT_RIGHT": "SCY_XcruiserHeat_noScript",
-        "D_FL": "SCY_WWlionAFL",
-        "D_FR": "SCY_WWlionAFR",
-        "D_RL": "SCY_WWlionARL",
-        "D_RR": "SCY_WWlionARR",
         "M_ROOT": "SCY_WWlionA"
     },
     "builtInWings": [],
