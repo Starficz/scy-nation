@@ -1,3 +1,7 @@
+## Version 1.12.4
+- Added dynamic hull shading to the Nemean Lion and Orthrus armor modules in combat and Refit, and fixed their armor damage decals, built-in PD turrets, and shield layering
+- Fixed player-piloted Scy ships venting automatically with autopilot off
+
 ## Version 1.12.3
 - Added static idle aerospike engine flames to Refit and Fleet/Codex/Market ship cards (hidden on disabled/salvage hulls)
 - Added custom tooltip artwork for the Orthrus's Internal Flexibility hullmod
